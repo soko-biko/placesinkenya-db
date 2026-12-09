@@ -56,29 +56,27 @@ export const OperatorSpotlight: React.FC<OperatorSpotlightProps> = ({ operators,
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-navy/35 via-transparent to-transparent"></div>
                   
-                  {/* Category and Verified Badges on image */}
-                  <div className="absolute top-2.5 left-2.5 z-10 flex items-center gap-1.5">
-                    <span className="bg-navy/80 backdrop-blur-md text-white text-xs font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full border border-white/5 select-none">
+                  {/* Role and Verified Badges — flex-wrap stacks below each other smoothly if card narrows */}
+                  <div className="absolute top-2.5 inset-x-2.5 z-10 flex flex-wrap items-start justify-between gap-1.5 pointer-events-none transition-all duration-300 ease-out">
+                    <span className="bg-navy/80 backdrop-blur-md text-white text-[10px] sm:text-xs font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full border border-white/10 select-none max-w-full truncate pointer-events-auto transition-all duration-300 ease-out">
                       {op.type === 'COMPANY' ? 'Fleet Operator' : op.title || 'Tour Guide'}
                     </span>
-                  </div>
 
-                  {op.isVerified && (
-                    <div className="absolute top-2.5 right-2.5 z-10">
-                      <span className="bg-navy/90 text-white border border-white/10 px-2 py-0.5 rounded-full flex items-center gap-1 text-xs font-semibold uppercase tracking-wider">
+                    {op.isVerified && (
+                      <span className="bg-navy/90 text-white border border-white/10 px-2 py-0.5 rounded-full flex items-center gap-1 text-[10px] sm:text-xs font-semibold uppercase tracking-wider shrink-0 pointer-events-auto transition-all duration-300 ease-out">
                         <ShieldCheck size={10} className="text-safari shrink-0" />
-                        Verified
+                        <span>Verified</span>
                       </span>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
 
                 {/* Content Section - matching Event Card sizes */}
-                <div className="p-4 flex flex-col flex-1 justify-between space-y-2">
+                <div className="p-4 flex flex-col flex-1 justify-between space-y-2 transition-all duration-300 ease-out">
                   <div className="space-y-1.5 flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-2 text-xs text-navy/50 font-semibold uppercase tracking-wider">
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-navy/50 font-semibold uppercase tracking-wider transition-all duration-300 ease-out">
                       {op.location && (
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-1 min-w-0">
                           <MapPin size={11} className="text-safari shrink-0" />
                           <span className="truncate">{op.location}</span>
                         </div>
@@ -100,9 +98,9 @@ export const OperatorSpotlight: React.FC<OperatorSpotlightProps> = ({ operators,
                     </p>
 
                     {/* Specialties */}
-                    <div className="flex flex-wrap gap-1 pt-1">
+                    <div className="flex flex-wrap gap-1.5 pt-1 transition-all duration-300 ease-out">
                       {op.specialties?.slice(0, 2).map((s: string) => (
-                        <span key={s} className="px-2 py-0.5 bg-navy/5 text-navy/65 rounded text-[10px] font-semibold uppercase tracking-wider">{s}</span>
+                        <span key={s} className="px-2 py-0.5 bg-navy/5 text-navy/65 rounded text-[10px] font-semibold uppercase tracking-wider transition-all duration-300 ease-out">{s}</span>
                       ))}
                     </div>
                   </div>

@@ -94,8 +94,8 @@ export const PlaceCard: React.FC<PlaceCardProps> = React.memo(({ place, onClick,
             className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ease-out"
             style={{ width: '100%', height: '100%', objectFit: 'cover' }}
           />
-          <div className="absolute top-1.5 left-1.5 sm:top-2 sm:left-2 z-10">
-             <span className="bg-safari text-white text-[8px] font-bold uppercase tracking-wider px-2 py-0.5 flex items-center rounded-full shadow-sm border border-white/10 select-none">
+          <div className="absolute top-1.5 inset-x-1.5 sm:top-2 sm:inset-x-2 z-10 flex flex-wrap gap-1 pointer-events-none transition-all duration-300 ease-out">
+             <span className="bg-safari text-white text-[8px] font-bold uppercase tracking-wider px-2 py-0.5 flex items-center rounded-full shadow-sm border border-white/10 select-none max-w-full truncate transition-all duration-300 ease-out">
                {categoryLabel}
              </span>
           </div>
@@ -104,24 +104,24 @@ export const PlaceCard: React.FC<PlaceCardProps> = React.memo(({ place, onClick,
         {/* Info & CTA details row */}
         <div className="flex-1 min-w-0 flex flex-col justify-between py-0.5">
           <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <h3 className="text-sm sm:text-base font-serif font-bold text-navy truncate group-hover:text-safari transition-colors">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 transition-all duration-300 ease-out">
+              <h3 className="text-sm sm:text-base font-serif font-bold text-navy truncate max-w-full min-w-0 group-hover:text-safari transition-all duration-300 ease-out">
                 {safePlace.name || 'Untitled Destination'}
               </h3>
               {safePlace.isVerified && (
-                 <div className="bg-navy/5 text-navy px-1.5 h-4.5 rounded-full flex items-center gap-0.5 select-none shrink-0" title="Verified">
+                 <div className="bg-navy/5 text-navy px-1.5 h-4.5 rounded-full flex items-center gap-0.5 select-none shrink-0 transition-all duration-300 ease-out" title="Verified">
                     <ShieldCheck size={9} className="text-safari" />
                     <span className="text-[7px] font-bold uppercase tracking-wider">Verified</span>
                  </div>
               )}
             </div>
 
-            <div className="flex items-center gap-3 text-navy/40 flex-wrap">
-              <div className="flex items-center gap-1">
-                <MapPin size={10} className="text-safari" />
-                <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider">{safePlace.location || 'Kenya'}</span>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-navy/40 transition-all duration-300 ease-out">
+              <div className="flex items-center gap-1 min-w-0">
+                <MapPin size={10} className="text-safari shrink-0" />
+                <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider truncate">{safePlace.location || 'Kenya'}</span>
               </div>
-              <div className="flex items-center gap-0.5 text-safari">
+              <div className="flex items-center gap-0.5 text-safari shrink-0">
                 {[...Array(5)].map((_, i) => (
                   <Star key={i} size={9} fill={i < Math.floor(ratingVal) ? "currentColor" : "none"} className={i < Math.floor(ratingVal) ? "" : "text-navy/10"} />
                 ))}
@@ -167,7 +167,7 @@ export const PlaceCard: React.FC<PlaceCardProps> = React.memo(({ place, onClick,
     <div 
       id={`place-card-${safePlace.id || 'item'}`}
       onClick={() => onClick?.(safePlace)}
-      className="bg-white rounded-2xl overflow-hidden border border-navy/5 shadow-sm hover:shadow-md hover:-translate-y-[2px] transition-all duration-300 flex flex-col h-full group cursor-pointer"
+      className="bg-white rounded-2xl overflow-hidden border border-navy/5 shadow-sm hover:shadow-md hover:-translate-y-[2px] transition-all duration-300 ease-out flex flex-col h-full group cursor-pointer"
     >
       {/* Event-like 16:9 Image Zone */}
       <div className="relative w-full aspect-[16/9] overflow-hidden shrink-0">
@@ -181,44 +181,43 @@ export const PlaceCard: React.FC<PlaceCardProps> = React.memo(({ place, onClick,
         />
         <div className="absolute inset-0 bg-gradient-to-t from-navy/30 via-transparent to-transparent"></div>
         
-        {/* Category Badge */}
-        <div className="absolute top-2.5 left-2.5 z-10 w-max">
-           <span className="bg-navy/80 backdrop-blur-md text-white font-semibold text-xs uppercase tracking-wider px-2.5 py-0.5 flex items-center border border-white/5 select-none rounded-full">
-             {categoryLabel}
-           </span>
-        </div>
+        {/* Top Overlay Badges — single flex-wrap bar so tags stack cleanly below each other instead of overlapping */}
+        <div className="absolute top-2.5 inset-x-2.5 z-10 flex flex-wrap items-start justify-between gap-1.5 pointer-events-none transition-all duration-300 ease-out">
+          <span className="bg-navy/80 backdrop-blur-md text-white font-semibold text-[10px] sm:text-xs uppercase tracking-wider px-2.5 py-0.5 flex items-center border border-white/10 select-none rounded-full max-w-full truncate pointer-events-auto transition-all duration-300 ease-out">
+            {categoryLabel}
+          </span>
 
-        {/* Right Badges */}
-        <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5 z-10">
-          {safePlace.isVerified && (
-             <div className="bg-navy/90 text-white px-2 py-0.5 rounded-full shadow flex items-center justify-center gap-1 border border-white/10 backdrop-blur-sm select-none">
-                <ShieldCheck size={10} className="shrink-0 text-safari" />
-                <span className="text-xs font-semibold uppercase tracking-wider hidden sm:block">Verified</span>
-             </div>
-          )}
-          <button 
-            type="button"
-            onClick={handleShare}
-            className="w-7 h-7 rounded-full backdrop-blur-md bg-white/30 text-white hover:bg-white hover:text-safari flex items-center justify-center transition-all border border-white/25 cursor-pointer shadow-sm"
-            title="Share"
-          >
-            <Share2 size={12} />
-          </button>
-          <button 
-            type="button"
-            onClick={(e) => { e.stopPropagation(); onSave?.(e); }}
-            className={`w-7 h-7 rounded-full backdrop-blur-md flex items-center justify-center transition-all border cursor-pointer shadow-sm ${isSaved ? 'bg-navy text-white border-navy' : 'bg-white/30 text-white hover:bg-white hover:text-navy border-white/25'}`}
-          >
-            <Heart size={12} fill={isSaved ? "currentColor" : "none"} className={isSaved ? "text-safari" : ""} />
-          </button>
+          <div className="flex flex-wrap items-center gap-1.5 pointer-events-auto transition-all duration-300 ease-out">
+            {safePlace.isVerified && (
+               <div className="bg-navy/90 text-white px-2 py-0.5 rounded-full shadow flex items-center justify-center gap-1 border border-white/10 backdrop-blur-sm select-none transition-all duration-300 ease-out">
+                  <ShieldCheck size={10} className="shrink-0 text-safari" />
+                  <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider">Verified</span>
+               </div>
+            )}
+            <button 
+              type="button"
+              onClick={handleShare}
+              className="w-7 h-7 rounded-full backdrop-blur-md bg-white/30 text-white hover:bg-white hover:text-safari flex items-center justify-center transition-all border border-white/25 cursor-pointer shadow-sm"
+              title="Share"
+            >
+              <Share2 size={12} />
+            </button>
+            <button 
+              type="button"
+              onClick={(e) => { e.stopPropagation(); onSave?.(e); }}
+              className={`w-7 h-7 rounded-full backdrop-blur-md flex items-center justify-center transition-all border cursor-pointer shadow-sm ${isSaved ? 'bg-navy text-white border-navy' : 'bg-white/30 text-white hover:bg-white hover:text-navy border-white/25'}`}
+            >
+              <Heart size={12} fill={isSaved ? "currentColor" : "none"} className={isSaved ? "text-safari" : ""} />
+            </button>
+          </div>
         </div>
       </div>
 
       {/* Content & Actions Zone - matching Event card sizes */}
-      <div className="p-4 flex flex-col flex-1 justify-between space-y-2">
+      <div className="p-4 flex flex-col flex-1 justify-between space-y-2 transition-all duration-300 ease-out">
         <div className="space-y-1.5 flex-1">
-          <div className="flex items-center justify-between gap-2 text-xs text-navy/50 font-semibold uppercase tracking-wider">
-            <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-navy/50 font-semibold uppercase tracking-wider transition-all duration-300 ease-out">
+            <div className="flex items-center gap-1 min-w-0">
               <MapPin size={11} className="text-safari shrink-0" />
               <span className="truncate">{safePlace.location || 'Kenya'}</span>
             </div>

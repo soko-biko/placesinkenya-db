@@ -107,6 +107,53 @@ export const PartnerRegistration: React.FC = () => {
   });
   const [eventCoords, setEventCoords] = useState('');
   const [partnerCoords, setPartnerCoords] = useState('');
+  const [customSpecialty, setCustomSpecialty] = useState('');
+
+  const SUGGESTED_SPECIALTIES = [
+    'Safari',
+    'Luxury Safari',
+    'Wildlife Tracking',
+    'Big Five Photography',
+    'Bird Watching',
+    'Mountain Climbing',
+    'Coastal & Diving',
+    'Cultural Tours',
+    'Hot Air Balloon',
+    'Air Safaris',
+    'Camping & Trekking',
+    'Honeymoon Packages',
+    'Urban & City Tours'
+  ];
+
+  const isOperatorRegistration = type === 'OPERATOR' || type === 'GUIDE';
+  const selectedSpecialties = formData.details?.specialties || [];
+
+  const toggleSpecialty = (spec: string) => {
+    const clean = spec.trim();
+    if (!clean) return;
+    const exists = selectedSpecialties.some(s => s.toLowerCase() === clean.toLowerCase());
+    const next = exists
+      ? selectedSpecialties.filter(s => s.toLowerCase() !== clean.toLowerCase())
+      : [...selectedSpecialties, clean];
+    handleDetailChange('specialties', next);
+  };
+
+  const handleAddCustomSpecialty = () => {
+    const entries = customSpecialty
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean);
+    if (entries.length === 0) return;
+
+    const next = [...selectedSpecialties];
+    entries.forEach((entry) => {
+      if (!next.some(existing => existing.toLowerCase() === entry.toLowerCase())) {
+        next.push(entry);
+      }
+    });
+    handleDetailChange('specialties', next);
+    setCustomSpecialty('');
+  };
 
   // Smooth scroll to top when step changes
   useEffect(() => {
@@ -203,6 +250,12 @@ export const PartnerRegistration: React.FC = () => {
     setLoading(true);
     setError('');
     try {
+      if (!isEventRegistration && (type === 'OPERATOR' || type === 'GUIDE') && (!formData.details?.specialties || formData.details.specialties.length === 0)) {
+        setError('Please select or add at least one specialty before submitting.');
+        setLoading(false);
+        return;
+      }
+
       if (isEventRegistration) {
         const cleanPlatforms = eventFormData.bookingPlatforms
           .map(p => ({ platform: p.platform.trim() || 'Booking Link', url: p.url.trim() }))
@@ -295,6 +348,7 @@ export const PartnerRegistration: React.FC = () => {
           ...formData,
           details: {
             ...formData.details,
+            specialties: formData.details?.specialties || [],
             region: normalizedReg,
             town: cleanTown,
             location: composedLocation
@@ -1021,24 +1075,6 @@ export const PartnerRegistration: React.FC = () => {
                                  />
                               </div>
                            </div>
-                           <div className="space-y-3">
-                              <label className="text-[10px] font-black uppercase tracking-widest text-navy/40 ml-4">Specialties</label>
-                              <div className="flex flex-wrap gap-3">
-                                 {['Safari', 'Cultural', 'Mountain', 'Coastal', 'Urban', 'Photography'].map(spec => (
-                                   <button
-                                     key={spec}
-                                     onClick={() => {
-                                       const current = formData.details?.specialties || [];
-                                       const next = current.includes(spec) ? current.filter(s => s !== spec) : [...current, spec];
-                                       handleDetailChange('specialties', next);
-                                     }}
-                                     className={`px-6 h-10 rounded-full text-[9px] font-black uppercase tracking-widest border transition-all cursor-pointer ${formData.details?.specialties?.includes(spec) ? 'bg-navy border-navy text-white shadow-lg' : 'bg-white border-navy/5 text-navy/30 hover:border-navy/10'}`}
-                                   >
-                                     {spec}
-                                   </button>
-                                 ))}
-                              </div>
-                           </div>
                         </div>
                      ) : (
                         <div className="space-y-8 text-left">
@@ -1073,6 +1109,7 @@ export const PartnerRegistration: React.FC = () => {
                               <div className="flex flex-wrap gap-3">
                                  {['Transportation', 'Accommodation', 'Guiding', 'Equipment', 'Dining', 'Planning'].map(serv => (
                                    <button
+                                     type="button"
                                      key={serv}
                                      onClick={() => {
                                        const current = formData.details?.services || [];
@@ -1086,6 +1123,119 @@ export const PartnerRegistration: React.FC = () => {
                                  ))}
                               </div>
                            </div>
+                        </div>
+                     )}
+
+                     {isOperatorRegistration && (
+                        <div className="space-y-4 text-left bg-white border border-navy/10 rounded-[32px] p-6 sm:p-8 shadow-sm">
+                           <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div>
+                                 <label className="text-[10px] font-black uppercase tracking-widest text-navy">
+                                    Specialties <span className="text-safari">*</span>
+                                 </label>
+                                 <p className="text-xs text-navy/50 mt-0.5">
+                                    Select or add as many specialties as needed (at least 1 required) so travelers can filter and find your services.
+                                 </p>
+                              </div>
+                              <span className={`px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-wider ${
+                                selectedSpecialties.length > 0
+                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                  : 'bg-amber-50 text-amber-700 border border-amber-200'
+                              }`}>
+                                 {selectedSpecialties.length > 0 ? `${selectedSpecialties.length} selected` : '1 required'}
+                              </span>
+                           </div>
+
+                           {/* Add Custom Specialty Input */}
+                           <div className="flex flex-col sm:flex-row gap-2.5">
+                              <input
+                                type="text"
+                                value={customSpecialty}
+                                onChange={(e) => setCustomSpecialty(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    handleAddCustomSpecialty();
+                                  }
+                                }}
+                                placeholder="Type a custom specialty (e.g. Gorilla Trekking, Fly Fishing)..."
+                                className="flex-1 h-12 bg-navy/5 focus:bg-white border border-navy/10 focus:border-safari rounded-2xl px-4 text-xs font-medium text-navy outline-none transition-all"
+                              />
+                              <button
+                                type="button"
+                                onClick={handleAddCustomSpecialty}
+                                disabled={!customSpecialty.trim()}
+                                className="h-12 px-5 bg-navy hover:bg-safari text-white rounded-2xl text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 transition-all disabled:opacity-40 cursor-pointer shrink-0"
+                              >
+                                <Plus size={14} /> Add Specialty
+                              </button>
+                           </div>
+
+                           {/* Preset Multi-Select Chips */}
+                           <div className="space-y-2">
+                              <span className="text-[9px] font-black uppercase tracking-widest text-navy/35 block">
+                                 Popular Kenya Specialties
+                              </span>
+                              <div className="flex flex-wrap gap-2">
+                                 {SUGGESTED_SPECIALTIES.map(spec => {
+                                   const isSelected = selectedSpecialties.some(
+                                     s => s.toLowerCase() === spec.toLowerCase()
+                                   );
+                                   return (
+                                     <button
+                                       type="button"
+                                       key={spec}
+                                       onClick={() => toggleSpecialty(spec)}
+                                       className={`px-4 h-9 rounded-full text-[9px] font-black uppercase tracking-wider border transition-all cursor-pointer ${
+                                         isSelected
+                                           ? 'bg-navy border-navy text-white shadow-md'
+                                           : 'bg-off-white border-navy/10 text-navy/60 hover:border-safari hover:text-navy'
+                                       }`}
+                                     >
+                                       {spec}
+                                     </button>
+                                   );
+                                 })}
+                              </div>
+                           </div>
+
+                           {/* Custom / Selected Specialties Summary */}
+                           {selectedSpecialties.some(
+                             s => !SUGGESTED_SPECIALTIES.some(p => p.toLowerCase() === s.toLowerCase())
+                           ) && (
+                             <div className="space-y-2 pt-2 border-t border-navy/5">
+                                <span className="text-[9px] font-black uppercase tracking-widest text-navy/35 block">
+                                   Added Custom Specialties
+                                </span>
+                                <div className="flex flex-wrap gap-2">
+                                   {selectedSpecialties
+                                     .filter(s => !SUGGESTED_SPECIALTIES.some(p => p.toLowerCase() === s.toLowerCase()))
+                                     .map(spec => (
+                                       <span
+                                         key={spec}
+                                         className="inline-flex items-center gap-1.5 px-3.5 h-8 bg-safari text-white rounded-full text-[9px] font-black uppercase tracking-wider shadow-sm"
+                                       >
+                                         <span>{spec}</span>
+                                         <button
+                                           type="button"
+                                           onClick={() => toggleSpecialty(spec)}
+                                           className="hover:opacity-75 cursor-pointer"
+                                           title={`Remove ${spec}`}
+                                         >
+                                           <X size={11} />
+                                         </button>
+                                       </span>
+                                     ))}
+                                </div>
+                             </div>
+                           )}
+
+                           {selectedSpecialties.length === 0 && (
+                             <p className="text-[11px] font-semibold text-amber-700 flex items-center gap-1.5 pt-1">
+                                <AlertCircle size={13} className="shrink-0" />
+                                Please select or add at least one specialty to continue.
+                             </p>
+                           )}
                         </div>
                      )}
 
@@ -1220,7 +1370,13 @@ export const PartnerRegistration: React.FC = () => {
 
                      <div className="pt-10 flex justify-between items-center gap-4">
                         <button onClick={prevStep} className="h-11 px-6 border border-navy/10 rounded-full font-black uppercase tracking-widest text-[9px] text-navy/40 hover:text-navy transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"><ArrowLeft size={14} /> Identity</button>
-                        <button onClick={nextStep} className="h-11 px-6 bg-navy text-white rounded-full font-black uppercase tracking-widest text-[9px] shadow-2xl flex items-center gap-2.5 hover:bg-safari transition-all cursor-pointer whitespace-nowrap">Review Application <ArrowRight size={14} /></button>
+                        <button
+                          disabled={isOperatorRegistration && selectedSpecialties.length === 0}
+                          onClick={nextStep}
+                          className="h-11 px-6 bg-navy text-white rounded-full font-black uppercase tracking-widest text-[9px] shadow-2xl flex items-center gap-2.5 hover:bg-safari transition-all disabled:opacity-40 cursor-pointer whitespace-nowrap"
+                        >
+                          Review Application <ArrowRight size={14} />
+                        </button>
                      </div>
                   </motion.div>
                 )}
@@ -1283,6 +1439,18 @@ export const PartnerRegistration: React.FC = () => {
                              <div className="space-y-2 col-span-1">
                                 <p className="text-[9px] font-black uppercase tracking-widest text-navy/20 font-bold">Coordinates</p>
                                 <p className="text-sm text-navy/60">Lat: {formData.details.latitude}, Lon: {formData.details.longitude}</p>
+                             </div>
+                           )}
+                           {isOperatorRegistration && selectedSpecialties.length > 0 && (
+                             <div className="space-y-2 col-span-1">
+                                <p className="text-[9px] font-black uppercase tracking-widest text-navy/20">Specialties</p>
+                                <div className="flex flex-wrap gap-2">
+                                  {selectedSpecialties.map(spec => (
+                                    <span key={spec} className="px-3 py-1 bg-navy/5 text-navy rounded-full text-[10px] font-bold uppercase tracking-wider">
+                                      {spec}
+                                    </span>
+                                  ))}
+                                </div>
                              </div>
                            )}
 

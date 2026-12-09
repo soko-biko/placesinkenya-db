@@ -386,22 +386,24 @@ export const WhereToGo: React.FC<WhereToGoProps> = ({ events, onAddToTrip, saved
                     return (
                       <motion.article 
                         key={event.id}
+                        layout
+                        transition={{ duration: 0.3, ease: 'easeOut' }}
                         initial={{ opacity: 0, y: 12 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, scale: 0.98 }}
-                        className="group flex flex-row items-stretch gap-3 sm:gap-6 py-3.5 sm:py-5 border-b border-navy/10 hover:bg-navy/[0.01] transition-colors cursor-pointer w-full text-left"
+                        className="group flex flex-row items-stretch gap-3 sm:gap-6 py-3.5 sm:py-5 border-b border-navy/10 hover:bg-navy/[0.01] transition-all duration-300 ease-out cursor-pointer w-full text-left"
                         onClick={() => setSelectedEvent(event)}
                       >
                         {/* Compact Image Section — matching PlaceCard list thumbnail */}
-                        <div className="relative w-28 sm:w-32 md:w-40 aspect-square sm:aspect-[4/3] rounded-xl overflow-hidden shrink-0 z-0">
+                        <div className="relative w-24 sm:w-32 md:w-36 aspect-square sm:aspect-[4/3] rounded-xl overflow-hidden shrink-0 z-0 transition-all duration-300 ease-out">
                           <img 
                             src={event.imageUrl} 
                             alt={event.title} 
                             className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ease-out"
                             style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                           />
-                          <div className="absolute top-2 left-2 z-10">
-                            <span className="bg-safari text-white text-[7px] font-black uppercase tracking-[0.15em] px-2 h-5 flex items-center rounded-full border border-white/10 select-none">
+                          <div className="absolute top-2 inset-x-2 z-10 flex flex-wrap gap-1 pointer-events-none transition-all duration-300 ease-out">
+                            <span className="bg-safari text-white text-[7px] font-black uppercase tracking-[0.15em] px-2 h-5 flex items-center rounded-full border border-white/10 select-none max-w-full truncate transition-all duration-300 ease-out">
                               {event.category.replace('_', ' ')}
                             </span>
                           </div>
@@ -416,7 +418,7 @@ export const WhereToGo: React.FC<WhereToGoProps> = ({ events, onAddToTrip, saved
                             </h3>
 
                             {/* Metadata */}
-                            <div className="flex flex-wrap items-center gap-2.5 text-[8.5px] sm:text-[9px] font-black uppercase tracking-wider text-navy/50">
+                            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[8.5px] sm:text-[9px] font-black uppercase tracking-wider text-navy/50 transition-all duration-300 ease-out">
                               <span className="flex items-center gap-1 text-safari font-black">
                                 <Calendar size={11} />
                                 {new Date(event.date).toLocaleDateString('en-KE', { month: 'short', day: 'numeric', weekday: 'short' })}

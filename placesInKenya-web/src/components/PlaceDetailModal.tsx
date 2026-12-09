@@ -171,12 +171,12 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
                 </p>
                 
                 {/* Information Chips */}
-                <div className="flex flex-wrap gap-2 pt-2">
-                  <span className="text-[9px] font-black bg-navy/5 border border-navy/5 uppercase tracking-widest px-3 h-7 flex items-center rounded-full text-navy/60">
+                <div className="flex flex-wrap gap-2 pt-2 transition-all duration-300 ease-out">
+                  <span className="text-[9px] font-black bg-navy/5 border border-navy/5 uppercase tracking-widest px-3 h-7 flex items-center rounded-full text-navy/60 transition-all duration-300 ease-out">
                     Entry: {place.price && place.price > 0 ? `Ksh ${place.price.toLocaleString()}` : 'Free Entrance'}
                   </span>
                   {place.tags?.slice(0, 3).map(tag => (
-                    <span key={tag} className="text-[9px] font-black bg-navy/5 border border-navy/5 uppercase tracking-widest px-3 h-7 flex items-center rounded-full text-navy/60">
+                    <span key={tag} className="text-[9px] font-black bg-navy/5 border border-navy/5 uppercase tracking-widest px-3 h-7 flex items-center rounded-full text-navy/60 transition-all duration-300 ease-out">
                       #{tag}
                     </span>
                   ))}
@@ -196,7 +196,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
                       `Hi ${op.name}, I found you under ${place.name} on PlacesInKenya and would like to inquire about a guided experience.`
                     );
                     return (
-                      <div key={op.id} className="bg-navy/5 p-3.5 rounded-[24px] border border-navy/5 flex items-center justify-between gap-3">
+                      <div key={op.id} className="bg-navy/5 p-3.5 rounded-[24px] border border-navy/5 flex flex-wrap items-center justify-between gap-3 transition-all duration-300 ease-out">
                         <div className="flex items-center gap-3 min-w-0">
                           {op.imageUrl ? (
                             <img
@@ -212,7 +212,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
                           )}
                           <div className="min-w-0">
                             <p className="font-serif font-bold text-xs text-navy truncate">{op.name}</p>
-                            <div className="flex items-center gap-1.5 text-[10px] text-navy/60 mt-0.5">
+                            <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-navy/60 mt-0.5">
                               <Star size={10} fill="currentColor" className="text-safari shrink-0" />
                               <span className="truncate">{op.rating} • From Ksh {op.basePrice.toLocaleString()}</span>
                             </div>
@@ -223,7 +223,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
                           href={whatsappHref}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="shrink-0 h-9 px-3.5 bg-safari hover:bg-safari/95 text-white rounded-full text-[9px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-sm whitespace-nowrap"
+                          className="shrink-0 h-9 px-3.5 bg-safari hover:bg-safari/95 text-white rounded-full text-[9px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-all duration-300 ease-out shadow-sm whitespace-nowrap"
                           title={`Message ${op.name} on WhatsApp`}
                         >
                           <MessageCircle size={12} />

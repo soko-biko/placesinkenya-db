@@ -67,12 +67,12 @@ export const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({ operat
             <X size={16} />
           </button>
 
-          <div className="absolute bottom-4 left-4 flex items-center gap-2 flex-wrap">
-            <span className="bg-safari text-white text-[9px] font-black uppercase tracking-[0.2em] px-3.5 h-6 rounded-full flex items-center shadow-lg">
+          <div className="absolute bottom-4 inset-x-4 flex items-center gap-2 flex-wrap transition-all duration-300 ease-out">
+            <span className="bg-safari text-white text-[9px] font-black uppercase tracking-[0.2em] px-3.5 h-6 rounded-full flex items-center shadow-lg max-w-full truncate transition-all duration-300 ease-out">
               {isCompany ? 'Fleet Operator' : operator.title || 'Elite Guide'}
             </span>
             {operator.isVerified && (
-              <span className="bg-white/95 backdrop-blur-md text-green-700 border border-green-500/30 px-2.5 h-6 rounded-full flex items-center gap-1 text-[9px] font-black uppercase tracking-wider shadow-sm">
+              <span className="bg-white/95 backdrop-blur-md text-green-700 border border-green-500/30 px-2.5 h-6 rounded-full flex items-center gap-1 text-[9px] font-black uppercase tracking-wider shadow-sm shrink-0 transition-all duration-300 ease-out">
                 <ShieldCheck size={11} className="text-green-600 shrink-0" />
                 Verified
               </span>

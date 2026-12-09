@@ -72,8 +72,8 @@ export const UpcomingExperiences: React.FC<UpcomingExperiencesProps> = ({ events
                     className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ease-out" 
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                   />
-                  <div className="absolute top-1.5 left-1.5 z-10">
-                    <span className="bg-navy/80 backdrop-blur-md text-white font-black text-[7px] uppercase tracking-widest px-2 h-5 flex items-center border border-white/5 select-none">
+                  <div className="absolute top-1.5 inset-x-1.5 z-10 flex flex-wrap gap-1 pointer-events-none transition-all duration-300 ease-out">
+                    <span className="bg-navy/80 backdrop-blur-md text-white font-black text-[7px] uppercase tracking-widest px-2 h-5 flex items-center rounded-full border border-white/10 select-none max-w-full truncate transition-all duration-300 ease-out">
                       {event.category?.replace('_', ' ')}
                     </span>
                   </div>
@@ -83,7 +83,7 @@ export const UpcomingExperiences: React.FC<UpcomingExperiencesProps> = ({ events
                 <div className="flex-1 flex flex-col justify-between min-w-0">
                   <div className="space-y-1.5">
                     {/* Meta items */}
-                    <div className="flex flex-wrap items-center gap-3 text-[10px] text-navy/50 font-semibold uppercase tracking-wider">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-navy/50 font-semibold uppercase tracking-wider transition-all duration-300 ease-out">
                       <span className="flex items-center gap-1 text-safari font-black">
                         <Calendar size={11} />
                         {new Date(event.date).toLocaleDateString('en-KE', { month: 'short', day: 'numeric', weekday: 'short' })}
@@ -140,7 +140,7 @@ export const UpcomingExperiences: React.FC<UpcomingExperiencesProps> = ({ events
                 transition={{ delay: i * 0.05 }}
                 viewport={{ once: true }}
                 onClick={() => onEventClick(event)}
-                className="bg-white rounded-2xl overflow-hidden border border-navy/5 shadow-sm hover:shadow-md hover:-translate-y-[2px] transition-all duration-300 flex flex-col h-full group cursor-pointer"
+                className="bg-white rounded-2xl overflow-hidden border border-navy/5 shadow-sm hover:shadow-md hover:-translate-y-[2px] transition-all duration-300 ease-out flex flex-col h-full group cursor-pointer"
               >
                 {/* Event Image Zone - 16:9 Aspect Ratio */}
                 <div className="relative w-full aspect-[16/9] overflow-hidden shrink-0">
@@ -152,8 +152,8 @@ export const UpcomingExperiences: React.FC<UpcomingExperiencesProps> = ({ events
                     className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                   />
-                  <div className="absolute top-2.5 left-2.5 z-10 w-max">
-                    <span className="bg-navy/80 backdrop-blur-md text-white font-semibold text-xs uppercase tracking-wider px-2.5 py-0.5 flex items-center border border-white/5 select-none rounded-full">
+                  <div className="absolute top-2.5 inset-x-2.5 z-10 flex flex-wrap gap-1.5 pointer-events-none transition-all duration-300 ease-out">
+                    <span className="bg-navy/80 backdrop-blur-md text-white font-semibold text-[10px] sm:text-xs uppercase tracking-wider px-2.5 py-0.5 flex items-center border border-white/10 select-none rounded-full max-w-full truncate transition-all duration-300 ease-out">
                       {event?.category?.replace('_', ' ')}
                     </span>
                   </div>

@@ -288,6 +288,9 @@ const App: React.FC = () => {
 
   const handleNavigate = (page: string) => {
     setIsAuthOpen(false);
+    if (page === 'operators') {
+      setOperatorFilter([]);
+    }
     setActivePage(page);
     window.scrollTo({ top: 0, behavior: 'smooth' });
     setTimeout(() => {
@@ -365,7 +368,7 @@ const App: React.FC = () => {
             className="min-h-screen bg-off-white pb-16 pt-24 sm:pt-28"
           >
             <Container className="relative z-20">
-               <OperatorsList operators={displayOperators} />
+               <OperatorsList operators={displayOperators} initialSpecialties={operatorFilter} />
             </Container>
           </motion.main>
         );
