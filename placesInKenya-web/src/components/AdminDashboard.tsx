@@ -84,6 +84,7 @@ export const AdminDashboard: React.FC = () => {
     totalCapacity: 50,
     bookedCapacity: 0,
     bookingLink: '',
+    bookingPlatforms: [{ platform: 'Website', url: '' }],
     mapsLink: ''
   });
 
@@ -98,6 +99,9 @@ export const AdminDashboard: React.FC = () => {
     imageUrl: '',
     specialties: ['Safari', 'Excursions'],
     isVerified: true,
+    phone: '',
+    whatsapp: '',
+    websiteUrl: '',
     bookingLink: ''
   });
 
@@ -222,6 +226,10 @@ export const AdminDashboard: React.FC = () => {
               reviewsCount: 1,
               specialties: ['Custom Tours', 'Cultural Safaris'],
               location: 'Kenya',
+              phone: app.phone || '',
+              whatsapp: app.phone || '',
+              websiteUrl: (app as any).details?.websiteUrl || '',
+              bookingLink: (app as any).details?.bookingLink || (app as any).details?.websiteUrl || '',
               imageUrl: app.documents?.logoUrl || 'https://images.unsplash.com/photo-1549417229-aa67d3263c09',
               isVerified: true
             });
@@ -314,7 +322,17 @@ export const AdminDashboard: React.FC = () => {
     if (!eventForm.title) return;
     setSyncing(true);
     try {
-      const created = await eventsService.create(eventForm as Event);
+      const cleanPlatforms = (eventForm.bookingPlatforms || [])
+        .map(p => ({ platform: p.platform.trim() || 'Booking Link', url: p.url.trim() }))
+        .filter(p => p.url.length > 0);
+      const primaryBookingLink = cleanPlatforms[0]?.url || eventForm.bookingLink || '';
+      const payload: Partial<Event> = {
+        ...eventForm,
+        bookingPlatforms: cleanPlatforms,
+        bookingLink: primaryBookingLink
+      };
+
+      const created = await eventsService.create(payload as Event);
       const newEv: Event = {
         id: created?.id || 'event_' + Date.now(),
         title: eventForm.title || 'New Experience',
@@ -329,7 +347,8 @@ export const AdminDashboard: React.FC = () => {
         category: eventForm.category || 'ADVENTURES',
         totalCapacity: Number(eventForm.totalCapacity) || 50,
         bookedCapacity: 0,
-        bookingLink: eventForm.bookingLink || '',
+        bookingLink: primaryBookingLink,
+        bookingPlatforms: cleanPlatforms,
         mapsLink: eventForm.mapsLink || ''
       };
 
@@ -339,6 +358,21 @@ export const AdminDashboard: React.FC = () => {
       localStorage.setItem('places_custom_events', JSON.stringify([newEv, ...existingEvents]));
 
       setCreatingItemType(null);
+      setEventForm({
+        title: '',
+        category: 'ADVENTURES',
+        description: '',
+        price: 3500,
+        location: 'Nairobi',
+        date: new Date(Date.now() + 86400000 * 3).toISOString().split('T')[0],
+        imageUrl: '',
+        providerName: 'PlacesInKenya Curated',
+        totalCapacity: 50,
+        bookedCapacity: 0,
+        bookingLink: '',
+        bookingPlatforms: [{ platform: 'Website', url: '' }],
+        mapsLink: ''
+      });
       alert('New Event successfully registered in Firestore.');
     } catch (err) {
       console.error(err);
@@ -352,7 +386,12 @@ export const AdminDashboard: React.FC = () => {
     if (!operatorForm.name) return;
     setSyncing(true);
     try {
-      const created = await providersService.create(operatorForm as TourOperator);
+      const payload: Partial<TourOperator> = {
+        ...operatorForm,
+        whatsapp: operatorForm.whatsapp || operatorForm.phone || '',
+        bookingLink: operatorForm.bookingLink || operatorForm.websiteUrl || ''
+      };
+      const created = await providersService.create(payload as TourOperator);
       const newOp: TourOperator = {
         id: created?.id || 'op_' + Date.now(),
         name: operatorForm.name || 'New Partner',
@@ -365,11 +404,30 @@ export const AdminDashboard: React.FC = () => {
         imageUrl: operatorForm.imageUrl || 'https://images.unsplash.com/photo-1549417229-aa67d3263c09',
         specialties: typeof operatorForm.specialties === 'string' ? (operatorForm.specialties as string).split(',').map(s => s.trim()) : (operatorForm.specialties || ['Safaris']),
         isVerified: Boolean(operatorForm.isVerified),
-        bookingLink: operatorForm.bookingLink || ''
+        phone: operatorForm.phone || '',
+        whatsapp: operatorForm.whatsapp || operatorForm.phone || '',
+        websiteUrl: operatorForm.websiteUrl || '',
+        bookingLink: operatorForm.bookingLink || operatorForm.websiteUrl || ''
       };
 
       setOperatorsList(prev => [newOp, ...prev]);
       setCreatingItemType(null);
+      setOperatorForm({
+        name: '',
+        type: OperatorType.COMPANY,
+        title: 'Certified Experience Provider',
+        bio: '',
+        basePrice: 15000,
+        rating: 4.9,
+        location: 'Nairobi',
+        imageUrl: '',
+        specialties: ['Safari', 'Excursions'],
+        isVerified: true,
+        phone: '',
+        whatsapp: '',
+        websiteUrl: '',
+        bookingLink: ''
+      });
       alert('New Operator successfully added to Firestore Registry.');
     } catch (err) {
       console.error(err);
@@ -382,7 +440,27 @@ export const AdminDashboard: React.FC = () => {
   const handleSaveEdit = async () => {
     if (!editingItem) return;
     setSyncing(true);
-    const { type, data } = editingItem;
+    const { type } = editingItem;
+    let data = { ...editingItem.data };
+
+    if (type === 'event') {
+      const cleanPlatforms = Array.isArray(data.bookingPlatforms)
+        ? data.bookingPlatforms
+            .map((p: any) => ({ platform: (p.platform || '').trim() || 'Booking Link', url: (p.url || '').trim() }))
+            .filter((p: any) => p.url.length > 0)
+        : [];
+      data = {
+        ...data,
+        bookingPlatforms: cleanPlatforms,
+        bookingLink: cleanPlatforms[0]?.url || data.bookingLink || ''
+      };
+    } else if (type === 'operator') {
+      data = {
+        ...data,
+        whatsapp: data.whatsapp || data.phone || ''
+      };
+    }
+
     try {
       if (type === 'place') {
         await placesService.update(data.id, data);
@@ -1937,9 +2015,78 @@ export const AdminDashboard: React.FC = () => {
                       <label className="text-[10px] uppercase font-black tracking-widest text-white/40 block mb-1">Image Poster URL</label>
                       <input type="url" value={eventForm.imageUrl} onChange={e => setEventForm(p => ({ ...p, imageUrl: e.target.value }))} placeholder="https://..." className="w-full h-11 bg-white/5 border border-white/10 rounded-xl px-4 outline-none focus:border-safari text-white" />
                     </div>
-                    <div>
-                      <label className="text-[10px] uppercase font-black tracking-widest text-white/40 block mb-1">Booking Link</label>
-                      <input type="text" value={eventForm.bookingLink} onChange={e => setEventForm(p => ({ ...p, bookingLink: e.target.value }))} placeholder="https://wa.me/254..." className="w-full h-11 bg-white/5 border border-white/10 rounded-xl px-4 outline-none focus:border-safari text-white" />
+                    <div className="space-y-3 bg-white/5 border border-white/10 rounded-2xl p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <label className="text-[10px] uppercase font-black tracking-widest text-white/60 block">Booking Platform Links</label>
+                          <p className="text-[10px] text-white/40">Add one or more ticketing platforms (Website, Mtickets, Ticketsasa, Eventbrite, Madfun, WhatsApp).</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setEventForm(p => ({
+                            ...p,
+                            bookingPlatforms: [...(p.bookingPlatforms || []), { platform: 'Ticketsasa', url: '' }]
+                          }))}
+                          className="px-3 py-1.5 bg-safari/20 text-safari-light hover:bg-safari hover:text-white rounded-lg text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 transition-all shrink-0"
+                        >
+                          <Plus size={12} /> Add Platform
+                        </button>
+                      </div>
+                      {(eventForm.bookingPlatforms && eventForm.bookingPlatforms.length > 0 ? eventForm.bookingPlatforms : [{ platform: 'Website', url: '' }]).map((item, idx) => (
+                        <div key={idx} className="grid grid-cols-12 gap-2 items-center">
+                          <div className="col-span-4">
+                            <input
+                              type="text"
+                              list="admin-event-platform-presets"
+                              value={item.platform}
+                              onChange={e => {
+                                const updated = [...(eventForm.bookingPlatforms || [])];
+                                updated[idx] = { ...updated[idx], platform: e.target.value };
+                                setEventForm(p => ({ ...p, bookingPlatforms: updated }));
+                              }}
+                              placeholder="Platform (e.g. Mtickets)"
+                              className="w-full h-10 bg-navy/80 border border-white/10 rounded-xl px-3 outline-none focus:border-safari text-white text-xs"
+                            />
+                          </div>
+                          <div className="col-span-7">
+                            <input
+                              type="url"
+                              value={item.url}
+                              onChange={e => {
+                                const updated = [...(eventForm.bookingPlatforms || [])];
+                                updated[idx] = { ...updated[idx], url: e.target.value };
+                                setEventForm(p => ({ ...p, bookingPlatforms: updated, bookingLink: idx === 0 ? e.target.value : p.bookingLink }));
+                              }}
+                              placeholder="https://tickets.platform.co.ke/event"
+                              className="w-full h-10 bg-navy/80 border border-white/10 rounded-xl px-3 outline-none focus:border-safari text-white text-xs"
+                            />
+                          </div>
+                          <div className="col-span-1 flex justify-end">
+                            {(eventForm.bookingPlatforms?.length || 0) > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => setEventForm(p => ({
+                                  ...p,
+                                  bookingPlatforms: (p.bookingPlatforms || []).filter((_, i) => i !== idx)
+                                }))}
+                                className="p-2 text-white/40 hover:text-red-400 transition-colors"
+                                title="Remove platform"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                      <datalist id="admin-event-platform-presets">
+                        <option value="Website" />
+                        <option value="Mtickets" />
+                        <option value="Ticketsasa" />
+                        <option value="Eventbrite" />
+                        <option value="Madfun" />
+                        <option value="HustleSasa" />
+                        <option value="WhatsApp" />
+                      </datalist>
                     </div>
                     <div>
                       <label className="text-[10px] uppercase font-black tracking-widest text-white/40 block mb-1">Description</label>
@@ -1981,13 +2128,19 @@ export const AdminDashboard: React.FC = () => {
                         <input type="text" value={operatorForm.location} onChange={e => setOperatorForm(p => ({ ...p, location: e.target.value }))} placeholder="Nairobi" className="w-full h-11 bg-white/5 border border-white/10 rounded-xl px-4 outline-none focus:border-safari text-white" />
                       </div>
                     </div>
-                    <div>
-                      <label className="text-[10px] uppercase font-black tracking-widest text-white/40 block mb-1">Avatar / Logo URL</label>
-                      <input type="url" value={operatorForm.imageUrl} onChange={e => setOperatorForm(p => ({ ...p, imageUrl: e.target.value }))} placeholder="https://..." className="w-full h-11 bg-white/5 border border-white/10 rounded-xl px-4 outline-none focus:border-safari text-white" />
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="text-[10px] uppercase font-black tracking-widest text-white/40 block mb-1">WhatsApp / Contact Number</label>
+                        <input type="tel" value={operatorForm.phone || ''} onChange={e => setOperatorForm(p => ({ ...p, phone: e.target.value, whatsapp: e.target.value }))} placeholder="+254 712 345 678" className="w-full h-11 bg-white/5 border border-white/10 rounded-xl px-4 outline-none focus:border-safari text-white" />
+                      </div>
+                      <div>
+                        <label className="text-[10px] uppercase font-black tracking-widest text-white/40 block mb-1">Avatar / Logo URL</label>
+                        <input type="url" value={operatorForm.imageUrl} onChange={e => setOperatorForm(p => ({ ...p, imageUrl: e.target.value }))} placeholder="https://..." className="w-full h-11 bg-white/5 border border-white/10 rounded-xl px-4 outline-none focus:border-safari text-white" />
+                      </div>
                     </div>
                     <div>
-                      <label className="text-[10px] uppercase font-black tracking-widest text-white/40 block mb-1">Booking / Contact Link</label>
-                      <input type="text" value={operatorForm.bookingLink} onChange={e => setOperatorForm(p => ({ ...p, bookingLink: e.target.value }))} placeholder="https://wa.me/254..." className="w-full h-11 bg-white/5 border border-white/10 rounded-xl px-4 outline-none focus:border-safari text-white" />
+                      <label className="text-[10px] uppercase font-black tracking-widest text-white/40 block mb-1">Website Reservations Page URL ("Book Online")</label>
+                      <input type="url" value={operatorForm.bookingLink} onChange={e => setOperatorForm(p => ({ ...p, bookingLink: e.target.value }))} placeholder="https://vendorwebsite.com/reservations" className="w-full h-11 bg-white/5 border border-white/10 rounded-xl px-4 outline-none focus:border-safari text-white" />
                     </div>
                     <div>
                       <label className="text-[10px] uppercase font-black tracking-widest text-white/40 block mb-1">Bio / Overview</label>
@@ -2057,15 +2210,115 @@ export const AdminDashboard: React.FC = () => {
                     />
                   </div>
 
-                  <div>
-                    <label className="text-[10px] uppercase font-black tracking-widest text-white/40 block mb-1">Booking / WhatsApp Link</label>
-                    <input 
-                      type="text" 
-                      value={editingItem.data.bookingLink || ''} 
-                      onChange={e => setEditingItem(prev => prev ? ({ ...prev, data: { ...prev.data, bookingLink: e.target.value } }) : null)} 
-                      className="w-full h-11 bg-white/5 border border-white/10 rounded-xl px-4 outline-none focus:border-safari text-white" 
-                    />
-                  </div>
+                  {editingItem.type === 'operator' && (
+                    <div>
+                      <label className="text-[10px] uppercase font-black tracking-widest text-white/40 block mb-1">WhatsApp / Contact Number</label>
+                      <input 
+                        type="tel" 
+                        value={editingItem.data.whatsapp || editingItem.data.phone || ''} 
+                        onChange={e => setEditingItem(prev => prev ? ({ ...prev, data: { ...prev.data, phone: e.target.value, whatsapp: e.target.value } }) : null)} 
+                        placeholder="+254 712 345 678"
+                        className="w-full h-11 bg-white/5 border border-white/10 rounded-xl px-4 outline-none focus:border-safari text-white" 
+                      />
+                    </div>
+                  )}
+
+                  {editingItem.type === 'event' ? (
+                    <div className="space-y-3 bg-white/5 border border-white/10 rounded-2xl p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="text-[10px] uppercase font-black tracking-widest text-white/60 block">Booking Platform Links</label>
+                        <button
+                          type="button"
+                          onClick={() => setEditingItem(prev => {
+                            if (!prev) return null;
+                            const existing = Array.isArray(prev.data.bookingPlatforms) && prev.data.bookingPlatforms.length > 0
+                              ? prev.data.bookingPlatforms
+                              : (prev.data.bookingLink ? [{ platform: 'Website', url: prev.data.bookingLink }] : []);
+                            return {
+                              ...prev,
+                              data: {
+                                ...prev.data,
+                                bookingPlatforms: [...existing, { platform: 'Ticketsasa', url: '' }]
+                              }
+                            };
+                          })}
+                          className="px-3 py-1.5 bg-safari/20 text-safari-light hover:bg-safari hover:text-white rounded-lg text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 transition-all"
+                        >
+                          <Plus size={12} /> Add Platform
+                        </button>
+                      </div>
+                      {(() => {
+                        const platforms = Array.isArray(editingItem.data.bookingPlatforms) && editingItem.data.bookingPlatforms.length > 0
+                          ? editingItem.data.bookingPlatforms
+                          : [{ platform: 'Website', url: editingItem.data.bookingLink || '' }];
+                        return platforms.map((item: any, idx: number) => (
+                          <div key={idx} className="grid grid-cols-12 gap-2 items-center">
+                            <div className="col-span-4">
+                              <input
+                                type="text"
+                                list="admin-event-platform-presets"
+                                value={item.platform || ''}
+                                onChange={e => setEditingItem(prev => {
+                                  if (!prev) return null;
+                                  const list = Array.isArray(prev.data.bookingPlatforms) && prev.data.bookingPlatforms.length > 0
+                                    ? [...prev.data.bookingPlatforms]
+                                    : [{ platform: 'Website', url: prev.data.bookingLink || '' }];
+                                  list[idx] = { ...list[idx], platform: e.target.value };
+                                  return { ...prev, data: { ...prev.data, bookingPlatforms: list } };
+                                })}
+                                placeholder="Platform"
+                                className="w-full h-10 bg-navy/80 border border-white/10 rounded-xl px-3 outline-none focus:border-safari text-white text-xs"
+                              />
+                            </div>
+                            <div className="col-span-7">
+                              <input
+                                type="url"
+                                value={item.url || ''}
+                                onChange={e => setEditingItem(prev => {
+                                  if (!prev) return null;
+                                  const list = Array.isArray(prev.data.bookingPlatforms) && prev.data.bookingPlatforms.length > 0
+                                    ? [...prev.data.bookingPlatforms]
+                                    : [{ platform: 'Website', url: prev.data.bookingLink || '' }];
+                                  list[idx] = { ...list[idx], url: e.target.value };
+                                  return { ...prev, data: { ...prev.data, bookingPlatforms: list, bookingLink: list[0]?.url || prev.data.bookingLink } };
+                                })}
+                                placeholder="https://..."
+                                className="w-full h-10 bg-navy/80 border border-white/10 rounded-xl px-3 outline-none focus:border-safari text-white text-xs"
+                              />
+                            </div>
+                            <div className="col-span-1 flex justify-end">
+                              {platforms.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingItem(prev => {
+                                    if (!prev) return null;
+                                    const list = (prev.data.bookingPlatforms || []).filter((_: any, i: number) => i !== idx);
+                                    return { ...prev, data: { ...prev.data, bookingPlatforms: list, bookingLink: list[0]?.url || '' } };
+                                  })}
+                                  className="p-2 text-white/40 hover:text-red-400 transition-colors"
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ));
+                      })()}
+                    </div>
+                  ) : (
+                    <div>
+                      <label className="text-[10px] uppercase font-black tracking-widest text-white/40 block mb-1">
+                        {editingItem.type === 'operator' ? 'Website Reservations Page URL ("Book Online")' : 'Booking / Website Link'}
+                      </label>
+                      <input 
+                        type="url" 
+                        value={editingItem.data.bookingLink || ''} 
+                        onChange={e => setEditingItem(prev => prev ? ({ ...prev, data: { ...prev.data, bookingLink: e.target.value } }) : null)} 
+                        placeholder="https://vendorwebsite.com/reservations"
+                        className="w-full h-11 bg-white/5 border border-white/10 rounded-xl px-4 outline-none focus:border-safari text-white" 
+                      />
+                    </div>
+                  )}
 
                   <div>
                     <label className="text-[10px] uppercase font-black tracking-widest text-white/40 block mb-1">Description / Bio</label>

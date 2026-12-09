@@ -29,6 +29,9 @@ export interface TourOperator {
   featured?: boolean;
   email?: string;
   phone?: string;
+  whatsapp?: string;
+  websiteUrl?: string;
+  bookingLink?: string;
   rating?: number;
   specialties?: string[];
   location?: string;
@@ -46,10 +49,18 @@ export interface Guide {
   featured?: boolean;
   email?: string;
   phone?: string;
+  whatsapp?: string;
+  websiteUrl?: string;
+  bookingLink?: string;
   rating?: number;
   languages?: string[];
   location?: string;
   specialties?: string[];
+}
+
+export interface BookingPlatformLink {
+  platform: string;
+  url: string;
 }
 
 export interface Event {
@@ -69,6 +80,7 @@ export interface Event {
   status?: 'PUBLISHED' | 'DRAFT' | 'ARCHIVED';
   featured?: boolean;
   bookingLink?: string;
+  bookingPlatforms?: BookingPlatformLink[];
   mapsLink?: string;
 }
 

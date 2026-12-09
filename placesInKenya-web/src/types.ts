@@ -37,6 +37,11 @@ export interface Place {
   bookingLink?: string;
 }
 
+export interface BookingPlatformLink {
+  platform: string;
+  url: string;
+}
+
 export interface Event {
   id: string;
   title: string;
@@ -61,6 +66,7 @@ export interface Event {
   mapsLink?: string;
   interestedCount?: number;
   bookingLink?: string;
+  bookingPlatforms?: BookingPlatformLink[];
 }
 
 export interface TourOperator {
@@ -79,6 +85,9 @@ export interface TourOperator {
   isVerified?: boolean;
   tripsCompleted?: number;
   title?: string; // e.g. "Licensed Safari Guide"
+  phone?: string;
+  whatsapp?: string;
+  websiteUrl?: string;
   bookingLink?: string;
 }
 

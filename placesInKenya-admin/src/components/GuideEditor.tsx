@@ -25,6 +25,9 @@ export const GuideEditor: React.FC<GuideEditorProps> = ({
     verified: initialData?.verified ?? true,
     email: initialData?.email || '',
     phone: initialData?.phone || '',
+    whatsapp: initialData?.whatsapp || initialData?.phone || '',
+    websiteUrl: initialData?.websiteUrl || '',
+    bookingLink: initialData?.bookingLink || '',
     languages: initialData?.languages || ['English', 'Swahili']
   });
 
@@ -42,7 +45,11 @@ export const GuideEditor: React.FC<GuideEditorProps> = ({
 
     setSaving(true);
     try {
-      await onSave(formData);
+      await onSave({
+        ...formData,
+        whatsapp: formData.whatsapp || formData.phone || '',
+        bookingLink: formData.bookingLink || formData.websiteUrl || ''
+      });
       onClose();
     } catch (err) {
       console.error(err);
@@ -113,11 +120,36 @@ export const GuideEditor: React.FC<GuideEditorProps> = ({
               </div>
 
               <div>
-                <label className="text-xs font-bold uppercase tracking-wider text-navy/70">Phone Number</label>
+                <label className="text-xs font-bold uppercase tracking-wider text-navy/70">Phone / WhatsApp Number</label>
                 <input 
                   type="tel"
                   value={formData.phone || ''}
-                  onChange={e => setFormData({ ...formData, phone: e.target.value })}
+                  onChange={e => setFormData({ ...formData, phone: e.target.value, whatsapp: e.target.value })}
+                  placeholder="+254 712 345 678"
+                  className="w-full mt-1 px-4 py-3 bg-white border border-navy/10 rounded-xl text-sm font-medium text-navy focus:outline-none focus:ring-2 focus:ring-safari"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="text-xs font-bold uppercase tracking-wider text-navy/70">Vendor Website URL (Optional)</label>
+                <input 
+                  type="url"
+                  value={formData.websiteUrl || ''}
+                  onChange={e => setFormData({ ...formData, websiteUrl: e.target.value })}
+                  placeholder="https://vendorwebsite.com"
+                  className="w-full mt-1 px-4 py-3 bg-white border border-navy/10 rounded-xl text-sm font-medium text-navy focus:outline-none focus:ring-2 focus:ring-safari"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold uppercase tracking-wider text-navy/70">Website Reservations Page URL</label>
+                <input 
+                  type="url"
+                  value={formData.bookingLink || ''}
+                  onChange={e => setFormData({ ...formData, bookingLink: e.target.value })}
+                  placeholder="https://vendorwebsite.com/reservations"
                   className="w-full mt-1 px-4 py-3 bg-white border border-navy/10 rounded-xl text-sm font-medium text-navy focus:outline-none focus:ring-2 focus:ring-safari"
                 />
               </div>

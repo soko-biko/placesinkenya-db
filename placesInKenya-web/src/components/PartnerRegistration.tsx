@@ -94,6 +94,7 @@ export const PartnerRegistration: React.FC = () => {
     providerName: '',
     organizerBio: '',
     bookingLink: '',
+    bookingPlatforms: [{ platform: 'Website', url: '' }] as Array<{ platform: string; url: string }>,
     imageUrl: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87',
     latitude: '',
     longitude: ''
@@ -197,6 +198,11 @@ export const PartnerRegistration: React.FC = () => {
     setError('');
     try {
       if (isEventRegistration) {
+        const cleanPlatforms = eventFormData.bookingPlatforms
+          .map(p => ({ platform: p.platform.trim() || 'Booking Link', url: p.url.trim() }))
+          .filter(p => p.url.length > 0);
+        const primaryBookingLink = cleanPlatforms[0]?.url || eventFormData.bookingLink || 'https://wa.me/254700000000';
+
         const eventId = 'custom-' + Math.random().toString(36).substr(2, 9);
         const eventData = {
           id: eventId,
@@ -220,7 +226,8 @@ export const PartnerRegistration: React.FC = () => {
           gallery: eventDoc && eventDoc.type.startsWith('image/') ? [eventDoc.dataUrl] : [],
           latitude: parseFloat(eventFormData.latitude) || null,
           longitude: parseFloat(eventFormData.longitude) || null,
-          bookingLink: eventFormData.bookingLink || 'https://wa.me/254700000000'
+          bookingLink: primaryBookingLink,
+          bookingPlatforms: cleanPlatforms
         };
 
         try {
@@ -249,7 +256,8 @@ export const PartnerRegistration: React.FC = () => {
           details: {
             latitude: parseFloat(eventFormData.latitude) || undefined,
             longitude: parseFloat(eventFormData.longitude) || undefined,
-            bookingLink: eventFormData.bookingLink
+            bookingLink: primaryBookingLink,
+            bookingPlatforms: cleanPlatforms
           },
           documents: {
             photos: eventFormData.imageUrl ? [eventFormData.imageUrl] : [],
@@ -583,8 +591,93 @@ export const PartnerRegistration: React.FC = () => {
                            <input required type="text" value={eventFormData.providerName} onChange={(e) => setEventFormData(prev => ({ ...prev, providerName: e.target.value }))} placeholder="e.g. Outdoor Explorers Collective" className="w-full h-18 bg-white border border-navy/5 rounded-3xl px-8 font-medium text-navy focus:ring-4 focus:ring-safari/10 outline-none transition-all tap-target" />
                         </div>
                         <div className="space-y-3">
-                           <label className="text-[10px] font-black uppercase tracking-widest text-navy/40 ml-4">Direct Booking Endpoint Link (WhatsApp, Tickets, etc.)</label>
-                           <input required type="text" value={eventFormData.bookingLink} onChange={(e) => setEventFormData(prev => ({ ...prev, bookingLink: e.target.value }))} placeholder="e.g. https://wa.me/254712345678" className="w-full h-18 bg-white border border-navy/5 rounded-3xl px-8 font-medium text-navy focus:ring-4 focus:ring-safari/10 outline-none transition-all tap-target" />
+                           <div className="flex items-center justify-between px-4">
+                              <label className="text-[10px] font-black uppercase tracking-widest text-navy/40">Booking Platform Links (TicketSasa, Mookh, Website, WhatsApp, etc.)</label>
+                              <button
+                                type="button"
+                                onClick={() => setEventFormData(prev => ({
+                                  ...prev,
+                                  bookingPlatforms: [...prev.bookingPlatforms, { platform: 'Mookh', url: '' }]
+                                }))}
+                                className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-safari hover:text-navy transition-colors cursor-pointer"
+                              >
+                                <Plus size={13} /> Add Platform Link
+                              </button>
+                           </div>
+
+                           <div className="space-y-3">
+                              {eventFormData.bookingPlatforms.map((item, idx) => (
+                                <div key={idx} className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center bg-white border border-navy/10 rounded-3xl p-3">
+                                  <select
+                                    value={['Website', 'Mookh', 'TicketSasa', 'HustleSasa', 'Eventbrite', 'Madfun', 'WhatsApp'].includes(item.platform) ? item.platform : 'Other'}
+                                    onChange={(e) => {
+                                      const selected = e.target.value;
+                                      const next = [...eventFormData.bookingPlatforms];
+                                      next[idx] = { ...next[idx], platform: selected === 'Other' ? '' : selected };
+                                      setEventFormData(prev => ({ ...prev, bookingPlatforms: next }));
+                                    }}
+                                    className="h-12 bg-navy/5 rounded-2xl px-4 text-xs font-bold text-navy outline-none shrink-0 sm:w-40"
+                                  >
+                                    <option value="Website">Website</option>
+                                    <option value="Mookh">Mookh</option>
+                                    <option value="TicketSasa">TicketSasa</option>
+                                    <option value="HustleSasa">HustleSasa</option>
+                                    <option value="Eventbrite">Eventbrite</option>
+                                    <option value="Madfun">Madfun</option>
+                                    <option value="WhatsApp">WhatsApp</option>
+                                    <option value="Other">Custom Name</option>
+                                  </select>
+
+                                  {!['Website', 'Mookh', 'TicketSasa', 'HustleSasa', 'Eventbrite', 'Madfun', 'WhatsApp'].includes(item.platform) && (
+                                    <input
+                                      type="text"
+                                      value={item.platform}
+                                      onChange={(e) => {
+                                        const next = [...eventFormData.bookingPlatforms];
+                                        next[idx] = { ...next[idx], platform: e.target.value };
+                                        setEventFormData(prev => ({ ...prev, bookingPlatforms: next }));
+                                      }}
+                                      placeholder="Platform name"
+                                      className="h-12 bg-navy/5 rounded-2xl px-4 text-xs font-medium text-navy outline-none sm:w-36"
+                                    />
+                                  )}
+
+                                  <input
+                                    type="text"
+                                    value={item.url}
+                                    onChange={(e) => {
+                                      const next = [...eventFormData.bookingPlatforms];
+                                      next[idx] = { ...next[idx], url: e.target.value };
+                                      setEventFormData(prev => ({
+                                        ...prev,
+                                        bookingPlatforms: next,
+                                        bookingLink: next.find(p => p.url.trim())?.url || ''
+                                      }));
+                                    }}
+                                    placeholder="https://ticketsasa.com/events/... or https://wa.me/254..."
+                                    className="flex-1 h-12 bg-transparent px-4 font-medium text-navy outline-none text-sm"
+                                  />
+
+                                  {eventFormData.bookingPlatforms.length > 1 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const next = eventFormData.bookingPlatforms.filter((_, i) => i !== idx);
+                                        setEventFormData(prev => ({
+                                          ...prev,
+                                          bookingPlatforms: next,
+                                          bookingLink: next.find(p => p.url.trim())?.url || ''
+                                        }));
+                                      }}
+                                      className="p-2.5 text-navy/40 hover:text-red-500 transition-colors cursor-pointer self-end sm:self-center"
+                                      title="Remove platform link"
+                                    >
+                                      <Trash2 size={16} />
+                                    </button>
+                                  )}
+                                </div>
+                              ))}
+                           </div>
                         </div>
                         <div className="space-y-3">
                            <label className="text-[10px] font-black uppercase tracking-widest text-navy/40 ml-4 font-bold">Event Poster / Flyer Document (PDF or Images)</label>
@@ -628,7 +721,7 @@ export const PartnerRegistration: React.FC = () => {
                      </div>
                      <div className="pt-10 flex justify-between items-center gap-4">
                         <button onClick={() => setStep(1)} className="h-11 px-6 border border-navy/10 rounded-full font-black uppercase tracking-widest text-[9px] text-navy/40 hover:text-navy transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"><ArrowLeft size={14} /> Scope</button>
-                        <button disabled={!eventFormData.providerName || !eventFormData.bookingLink} onClick={() => setStep(3)} className="h-11 px-6 bg-navy text-white rounded-full font-black uppercase tracking-widest text-[9px] shadow-2xl flex items-center gap-2.5 hover:bg-safari transition-all disabled:opacity-50 cursor-pointer whitespace-nowrap">Review Event <ArrowRight size={14} /></button>
+                        <button disabled={!eventFormData.providerName || !eventFormData.bookingPlatforms.some(p => p.url.trim())} onClick={() => setStep(3)} className="h-11 px-6 bg-navy text-white rounded-full font-black uppercase tracking-widest text-[9px] shadow-2xl flex items-center gap-2.5 hover:bg-safari transition-all disabled:opacity-50 cursor-pointer whitespace-nowrap">Review Event <ArrowRight size={14} /></button>
                      </div>
                   </motion.div>
                 )}
@@ -672,8 +765,14 @@ export const PartnerRegistration: React.FC = () => {
                               <p className="text-sm font-bold text-navy/60">{eventFormData.totalCapacity} spots</p>
                            </div>
                            <div className="space-y-2">
-                              <p className="text-[9px] font-black uppercase tracking-widest text-navy/20">Booking Endpoint</p>
-                              <p className="text-xs font-bold text-safari truncate max-w-xs">{eventFormData.bookingLink}</p>
+                              <p className="text-[9px] font-black uppercase tracking-widest text-navy/20">Booking Platform Links</p>
+                              <div className="space-y-1">
+                                {eventFormData.bookingPlatforms.filter(p => p.url.trim()).map((p, idx) => (
+                                  <p key={idx} className="text-xs font-bold text-safari truncate max-w-xs">
+                                    <span className="text-navy/60">{p.platform || 'Booking'}:</span> {p.url}
+                                  </p>
+                                ))}
+                              </div>
                            </div>
                         </div>
                      </div>
@@ -727,15 +826,16 @@ export const PartnerRegistration: React.FC = () => {
                            />
                         </div>
                         <div className="space-y-3">
-                           <label className="text-[10px] font-black uppercase tracking-widest text-navy/40 ml-4">Primary Contact Number</label>
+                           <label className="text-[10px] font-black uppercase tracking-widest text-navy/40 ml-4">Primary Contact / WhatsApp Number</label>
                            <input 
                              required
                              type="tel" 
                              value={formData.phone}
                              onChange={(e) => handleInputChange('phone', e.target.value)}
-                             placeholder="+254 --- --- ---"
+                             placeholder="+254 712 345 678"
                              className="w-full h-18 bg-white border border-navy/5 rounded-3xl px-8 font-medium text-navy focus:ring-4 focus:ring-safari/10 outline-none transition-all tap-target"
                            />
+                           <p className="text-[9px] text-navy/20 ml-4 italic text-left">Travelers clicking Contact Operator will connect directly to this WhatsApp number.</p>
                         </div>
                         <div className="space-y-3">
                            <label className="text-[10px] font-black uppercase tracking-widest text-navy/40 ml-4">Region / Operating Place (e.g. Nairobi, Diani, Naivasha, Masai Mara)</label>
@@ -750,12 +850,12 @@ export const PartnerRegistration: React.FC = () => {
                         </div>
 
                         <div className="space-y-3">
-                           <label className="text-[10px] font-black uppercase tracking-widest text-navy/40 ml-4">Digital Realm (Optional)</label>
+                           <label className="text-[10px] font-black uppercase tracking-widest text-navy/40 ml-4">Vendor Website URL (Optional)</label>
                            <input 
                              type="url" 
                              value={formData.details?.websiteUrl}
                              onChange={(e) => handleDetailChange('websiteUrl', e.target.value)}
-                             placeholder="https://yourbrand.com"
+                             placeholder="https://yourwebsite.com"
                              className="w-full h-18 bg-white border border-navy/5 rounded-3xl px-8 font-medium text-navy focus:ring-4 focus:ring-safari/10 outline-none transition-all tap-target"
                            />
                         </div>
@@ -788,16 +888,16 @@ export const PartnerRegistration: React.FC = () => {
                         </div>
 
                         <div className="space-y-3">
-                           <label className="text-[10px] font-black uppercase tracking-widest text-navy/40 ml-4">Booking / Reservation Link (Required for Uniformity)</label>
+                           <label className="text-[10px] font-black uppercase tracking-widest text-navy/40 ml-4">Website Reservations / Booking Page URL</label>
                            <input 
                               required
-                              type="text" 
+                              type="url" 
                               value={formData.details?.bookingLink}
                               onChange={(e) => handleDetailChange('bookingLink', e.target.value)}
-                              placeholder="WhatsApp link, Booking.com, Email, etc."
+                              placeholder="https://yourwebsite.com/reservations"
                               className="w-full h-18 bg-white border border-navy/5 rounded-3xl px-8 font-medium text-navy focus:ring-4 focus:ring-safari/10 outline-none transition-all tap-target"
                            />
-                           <p className="text-[9px] text-navy/20 ml-4 italic text-left">Providing a direct booking link ensures travelers can reserve your service instantly.</p>
+                           <p className="text-[9px] text-navy/20 ml-4 italic text-left">Used by the &quot;Book Online&quot; button so travelers can reserve directly on your website.</p>
                         </div>
                      </div>
 

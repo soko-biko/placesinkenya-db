@@ -359,7 +359,15 @@ export const pendingProvidersService = {
         type: data.type,
         bio: data.description || data.bio,
         basePrice: data.details?.priceRange === 'LUXURY' ? 50000 : 15000,
-        bookingLink: data.details?.bookingLink
+        phone: data.phone || '',
+        whatsapp: data.phone || '',
+        websiteUrl: data.details?.websiteUrl || '',
+        bookingLink: data.details?.bookingLink || data.details?.websiteUrl || '',
+        location: data.details?.location || data.details?.address || 'Kenya',
+        imageUrl: data.documents?.logoUrl || data.documents?.profilePhotoUrl || 'https://images.unsplash.com/photo-1549417229-aa67d3263c09',
+        specialties: data.details?.specialties || [],
+        languages: data.details?.languages || [],
+        isVerified: true
       });
       
       // Update pending status

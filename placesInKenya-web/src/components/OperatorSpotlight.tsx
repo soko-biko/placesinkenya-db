@@ -7,9 +7,10 @@ import { Card } from './Card';
 
 interface OperatorSpotlightProps {
   operators: TourOperator[];
+  onOperatorClick: (operator: TourOperator) => void;
 }
 
-export const OperatorSpotlight: React.FC<OperatorSpotlightProps> = ({ operators }) => {
+export const OperatorSpotlight: React.FC<OperatorSpotlightProps> = ({ operators, onOperatorClick }) => {
   const handleImageError = (e: React.SyntheticEvent<HTMLImageElement>) => {
     e.currentTarget.src = 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?q=80&w=600&auto=format&fit=crop';
   };
@@ -35,7 +36,10 @@ export const OperatorSpotlight: React.FC<OperatorSpotlightProps> = ({ operators 
               viewport={{ once: true }}
               className="w-[85%] sm:w-[45%] md:w-auto shrink-0 snap-start"
             >
-              <div className="bg-white rounded-2xl overflow-hidden border border-navy/5 shadow-sm hover:shadow-md hover:-translate-y-[2px] transition-all duration-300 flex flex-col h-full group cursor-pointer">
+              <div
+                onClick={() => onOperatorClick(op)}
+                className="bg-white rounded-2xl overflow-hidden border border-navy/5 shadow-sm hover:shadow-md hover:-translate-y-[2px] transition-all duration-300 flex flex-col h-full group cursor-pointer"
+              >
                 {/* Event-like 16:9 Image Zone */}
                 <div className="relative aspect-[16/9] overflow-hidden bg-navy/5 shrink-0">
                   <img 
@@ -103,7 +107,14 @@ export const OperatorSpotlight: React.FC<OperatorSpotlightProps> = ({ operators 
                       <span className="text-[7.5px] text-navy/20 uppercase font-black tracking-[0.15em] leading-none mb-0.5">From</span>
                       <span className="text-navy text-xs font-bold font-sans tracking-tight">Ksh {(op.basePrice || 5000).toLocaleString()}</span>
                     </div>
-                    <button className="h-7 px-3 bg-navy hover:bg-safari text-white text-[8px] font-black uppercase tracking-widest rounded-full flex items-center gap-1 shadow-sm active:scale-95 transition-all select-none cursor-pointer">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onOperatorClick(op);
+                      }}
+                      className="h-7 px-3 bg-navy hover:bg-safari text-white text-[8px] font-black uppercase tracking-widest rounded-full flex items-center gap-1 shadow-sm active:scale-95 transition-all select-none cursor-pointer"
+                    >
                       <span>Book Tour</span>
                       <ArrowRight size={8} />
                     </button>

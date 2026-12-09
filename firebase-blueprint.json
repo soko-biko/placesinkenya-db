@@ -32,6 +32,17 @@
         "price": { "type": "number" },
         "imageUrl": { "type": "string" },
         "category": { "type": "string" },
+        "bookingLink": { "type": "string" },
+        "bookingPlatforms": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "platform": { "type": "string" },
+              "url": { "type": "string" }
+            }
+          }
+        },
         "status": { "type": "string", "enum": ["PUBLISHED", "DRAFT", "ARCHIVED"] }
       },
       "required": ["title", "date"]

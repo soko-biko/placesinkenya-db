@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Event } from '../types';
+import { BookingPlatformLink, Event } from '../types';
 import { MediaPicker } from './MediaPicker';
-import { Image as ImageIcon, Calendar, MapPin, Check, X, Loader2 } from 'lucide-react';
+import { Image as ImageIcon, Plus, Trash2, Check, X, Loader2 } from 'lucide-react';
 
 interface EventEditorProps {
   isOpen: boolean;
@@ -16,6 +16,13 @@ export const EventEditor: React.FC<EventEditorProps> = ({
   onSave,
   initialData
 }) => {
+  const initialPlatforms: BookingPlatformLink[] =
+    initialData?.bookingPlatforms && initialData.bookingPlatforms.length > 0
+      ? initialData.bookingPlatforms
+      : initialData?.bookingLink
+        ? [{ platform: 'Website', url: initialData.bookingLink }]
+        : [{ platform: 'Website', url: '' }];
+
   const [formData, setFormData] = useState<Partial<Event>>({
     title: initialData?.title || '',
     category: initialData?.category || 'CULTURE',
@@ -26,13 +33,16 @@ export const EventEditor: React.FC<EventEditorProps> = ({
     imageUrl: initialData?.imageUrl || '',
     providerName: initialData?.providerName || 'Places in Kenya Official',
     status: initialData?.status || 'PUBLISHED',
-    bookingLink: initialData?.bookingLink || ''
+    bookingLink: initialData?.bookingLink || '',
+    bookingPlatforms: initialPlatforms
   });
 
   const [saving, setSaving] = useState(false);
   const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
 
   if (!isOpen) return null;
+
+  const platforms = formData.bookingPlatforms || [{ platform: 'Website', url: '' }];
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -41,9 +51,18 @@ export const EventEditor: React.FC<EventEditorProps> = ({
       return;
     }
 
+    const cleanPlatforms = platforms
+      .map(p => ({ platform: p.platform.trim() || 'Booking Link', url: p.url.trim() }))
+      .filter(p => p.url.length > 0);
+    const primaryBookingLink = cleanPlatforms[0]?.url || formData.bookingLink || '';
+
     setSaving(true);
     try {
-      await onSave(formData);
+      await onSave({
+        ...formData,
+        bookingPlatforms: cleanPlatforms,
+        bookingLink: primaryBookingLink
+      });
       onClose();
     } catch (err) {
       console.error(err);
@@ -159,6 +178,87 @@ export const EventEditor: React.FC<EventEditorProps> = ({
                 onChange={e => setFormData({ ...formData, description: e.target.value })}
                 className="w-full mt-1 px-4 py-3 bg-white border border-navy/10 rounded-xl text-sm font-medium text-navy focus:outline-none focus:ring-2 focus:ring-safari"
               />
+            </div>
+
+            <div className="p-4 bg-white border border-navy/10 rounded-2xl space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <label className="text-xs font-bold uppercase tracking-wider text-navy/70 block">Booking Platform Links</label>
+                  <p className="text-[11px] text-navy/50">Add ticketing platforms (Website, Mtickets, Ticketsasa, Eventbrite, Madfun, HustleSasa, WhatsApp).</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setFormData(p => ({
+                    ...p,
+                    bookingPlatforms: [...(p.bookingPlatforms || []), { platform: 'Ticketsasa', url: '' }]
+                  }))}
+                  className="px-3 py-1.5 bg-safari/10 text-safari hover:bg-safari hover:text-white rounded-lg text-[11px] font-bold uppercase tracking-wider flex items-center gap-1 transition-colors shrink-0"
+                >
+                  <Plus size={14} /> Add Platform
+                </button>
+              </div>
+
+              <div className="space-y-2.5">
+                {platforms.map((item, idx) => (
+                  <div key={idx} className="grid grid-cols-12 gap-2 items-center">
+                    <div className="col-span-4">
+                      <input
+                        type="text"
+                        list="admin-editor-platform-presets"
+                        value={item.platform}
+                        onChange={e => {
+                          const updated = [...platforms];
+                          updated[idx] = { ...updated[idx], platform: e.target.value };
+                          setFormData({ ...formData, bookingPlatforms: updated });
+                        }}
+                        placeholder="Platform"
+                        className="w-full px-3 py-2.5 bg-off-white border border-navy/10 rounded-xl text-xs font-medium text-navy focus:outline-none focus:ring-2 focus:ring-safari"
+                      />
+                    </div>
+                    <div className="col-span-7">
+                      <input
+                        type="url"
+                        value={item.url}
+                        onChange={e => {
+                          const updated = [...platforms];
+                          updated[idx] = { ...updated[idx], url: e.target.value };
+                          setFormData({
+                            ...formData,
+                            bookingPlatforms: updated,
+                            bookingLink: idx === 0 ? e.target.value : formData.bookingLink
+                          });
+                        }}
+                        placeholder="https://tickets.platform.co.ke/event"
+                        className="w-full px-3 py-2.5 bg-off-white border border-navy/10 rounded-xl text-xs font-medium text-navy focus:outline-none focus:ring-2 focus:ring-safari"
+                      />
+                    </div>
+                    <div className="col-span-1 flex justify-end">
+                      {platforms.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => setFormData({
+                            ...formData,
+                            bookingPlatforms: platforms.filter((_, i) => i !== idx)
+                          })}
+                          className="p-2 text-navy/40 hover:text-red-500 transition-colors"
+                          title="Remove platform"
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <datalist id="admin-editor-platform-presets">
+                <option value="Website" />
+                <option value="Mtickets" />
+                <option value="Ticketsasa" />
+                <option value="Eventbrite" />
+                <option value="Madfun" />
+                <option value="HustleSasa" />
+                <option value="WhatsApp" />
+              </datalist>
             </div>
 
             <div>

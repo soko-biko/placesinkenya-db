@@ -24,7 +24,10 @@ export const OperatorEditor: React.FC<OperatorEditorProps> = ({
     imageUrl: initialData?.imageUrl || '',
     verified: initialData?.verified ?? true,
     email: initialData?.email || '',
-    phone: initialData?.phone || ''
+    phone: initialData?.phone || '',
+    whatsapp: initialData?.whatsapp || initialData?.phone || '',
+    websiteUrl: initialData?.websiteUrl || '',
+    bookingLink: initialData?.bookingLink || ''
   });
 
   const [saving, setSaving] = useState(false);
@@ -41,7 +44,11 @@ export const OperatorEditor: React.FC<OperatorEditorProps> = ({
 
     setSaving(true);
     try {
-      await onSave(formData);
+      await onSave({
+        ...formData,
+        whatsapp: formData.whatsapp || formData.phone || '',
+        bookingLink: formData.bookingLink || formData.websiteUrl || ''
+      });
       onClose();
     } catch (err) {
       console.error(err);
@@ -115,13 +122,37 @@ export const OperatorEditor: React.FC<OperatorEditorProps> = ({
               </div>
 
               <div>
-                <label className="text-xs font-bold uppercase tracking-wider text-navy/70">Phone Number</label>
+                <label className="text-xs font-bold uppercase tracking-wider text-navy/70">Phone / WhatsApp Number</label>
                 <input 
                   type="tel"
                   value={formData.phone || ''}
-                  onChange={e => setFormData({ ...formData, phone: e.target.value })}
+                  onChange={e => setFormData({ ...formData, phone: e.target.value, whatsapp: e.target.value })}
                   className="w-full mt-1 px-4 py-3 bg-white border border-navy/10 rounded-xl text-sm font-medium text-navy focus:outline-none focus:ring-2 focus:ring-safari"
                   placeholder="+254 700 000 000"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="text-xs font-bold uppercase tracking-wider text-navy/70">Vendor Website URL (Optional)</label>
+                <input 
+                  type="url"
+                  value={formData.websiteUrl || ''}
+                  onChange={e => setFormData({ ...formData, websiteUrl: e.target.value })}
+                  className="w-full mt-1 px-4 py-3 bg-white border border-navy/10 rounded-xl text-sm font-medium text-navy focus:outline-none focus:ring-2 focus:ring-safari"
+                  placeholder="https://vendorwebsite.com"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold uppercase tracking-wider text-navy/70">Website Reservations Page URL</label>
+                <input 
+                  type="url"
+                  value={formData.bookingLink || ''}
+                  onChange={e => setFormData({ ...formData, bookingLink: e.target.value })}
+                  className="w-full mt-1 px-4 py-3 bg-white border border-navy/10 rounded-xl text-sm font-medium text-navy focus:outline-none focus:ring-2 focus:ring-safari"
+                  placeholder="https://vendorwebsite.com/reservations"
                 />
               </div>
             </div>

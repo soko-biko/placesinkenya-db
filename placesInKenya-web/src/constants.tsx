@@ -212,7 +212,11 @@ export const MOCK_EVENTS: Event[] = [
     ],
     mapsLink: 'https://maps.app.goo.gl/Naivasha123',
     interestedCount: 245,
-    bookingLink: 'https://wa.me/254711122233'
+    bookingLink: 'https://wa.me/254711122233',
+    bookingPlatforms: [
+      { platform: 'WhatsApp', url: 'https://wa.me/254711122233' },
+      { platform: 'Mookh', url: 'https://mookh.com' }
+    ]
   },
   {
     id: 'e2',
@@ -239,7 +243,11 @@ export const MOCK_EVENTS: Event[] = [
     ],
     mapsLink: 'https://maps.app.goo.gl/Nairobi123',
     interestedCount: 1205,
-    bookingLink: 'https://wa.me/254722333444'
+    bookingLink: 'https://wa.me/254722333444',
+    bookingPlatforms: [
+      { platform: 'TicketSasa', url: 'https://ticketsasa.com' },
+      { platform: 'WhatsApp', url: 'https://wa.me/254722333444' }
+    ]
   }
 ];
 
@@ -256,6 +264,9 @@ export const MOCK_OPERATORS: TourOperator[] = [
     location: 'Nairobi',
     imageUrl: 'https://images.unsplash.com/photo-1549417229-aa67d3263c09',
     isVerified: true,
+    phone: '+254700123456',
+    whatsapp: '+254700123456',
+    websiteUrl: 'https://www.safarikings.com',
     bookingLink: 'https://www.safarikings.com/book'
   },
   {
@@ -270,7 +281,10 @@ export const MOCK_OPERATORS: TourOperator[] = [
     location: 'Mombasa',
     imageUrl: 'https://images.unsplash.com/photo-1544621150-d4fdac46386b',
     isVerified: true,
-    bookingLink: 'https://wa.me/254711222333'
+    phone: '+254711222333',
+    whatsapp: '+254711222333',
+    websiteUrl: 'https://www.coastaladventures.co.ke',
+    bookingLink: 'https://www.coastaladventures.co.ke/reservations'
   },
   {
     id: 'g1',
@@ -287,7 +301,10 @@ export const MOCK_OPERATORS: TourOperator[] = [
     languages: ['English', 'Swahili', 'Maasai'],
     imageUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e',
     isVerified: true,
-    bookingLink: 'mailto:samuel@maraguides.co.ke'
+    phone: '+254720555666',
+    whatsapp: '+254720555666',
+    websiteUrl: 'https://maraguides.co.ke',
+    bookingLink: 'https://maraguides.co.ke/samuel-maina/reservations'
   },
   {
     id: 'g2',
@@ -304,7 +321,10 @@ export const MOCK_OPERATORS: TourOperator[] = [
     languages: ['English', 'Swahili', 'French'],
     imageUrl: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330',
     isVerified: true,
-    bookingLink: 'mailto:wanjiku@adventures.co.ke'
+    phone: '+254733777888',
+    whatsapp: '+254733777888',
+    websiteUrl: 'https://wanjikuadventures.co.ke',
+    bookingLink: 'https://wanjikuadventures.co.ke/book'
   },
   {
     id: 'o3',
@@ -318,6 +338,9 @@ export const MOCK_OPERATORS: TourOperator[] = [
     location: 'Naivasha',
     imageUrl: 'https://images.unsplash.com/photo-1540759786422-c60d5ecd5707',
     isVerified: true,
-    bookingLink: 'https://wa.me/254722333444'
+    phone: '+254722333444',
+    whatsapp: '+254722333444',
+    websiteUrl: 'https://riftvalleyflyovers.co.ke',
+    bookingLink: 'https://riftvalleyflyovers.co.ke/reservations'
   }
 ];

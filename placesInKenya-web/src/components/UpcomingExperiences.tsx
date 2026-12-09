@@ -8,10 +8,11 @@ import { useSiteSettings } from '../hooks/useFirestore';
 
 interface UpcomingExperiencesProps {
   events: Event[];
+  onEventClick: (event: Event) => void;
   onViewAll: () => void;
 }
 
-export const UpcomingExperiences: React.FC<UpcomingExperiencesProps> = ({ events, onViewAll }) => {
+export const UpcomingExperiences: React.FC<UpcomingExperiencesProps> = ({ events, onEventClick, onViewAll }) => {
   const { settings } = useSiteSettings();
 
   const handleImageError = (e: React.SyntheticEvent<HTMLImageElement>) => {
@@ -58,7 +59,7 @@ export const UpcomingExperiences: React.FC<UpcomingExperiencesProps> = ({ events
                 whileInView={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.05 }}
                 viewport={{ once: true }}
-                onClick={onViewAll}
+                onClick={() => onEventClick(event)}
                 className="py-6 border-b border-navy/10 last:border-b-0 flex flex-col sm:flex-row gap-4 sm:gap-6 hover:bg-navy/[0.01] transition-all duration-200 group cursor-pointer w-full"
               >
                 {/* Event Image Zone */}
@@ -116,9 +117,9 @@ export const UpcomingExperiences: React.FC<UpcomingExperiencesProps> = ({ events
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        onViewAll();
+                        onEventClick(event);
                       }}
-                      className="h-8 px-3.5 bg-navy hover:bg-safari text-white text-[8px] font-black uppercase tracking-widest rounded-full flex items-center gap-1.5 shadow-sm active:scale-95 transition-all select-none"
+                      className="h-8 px-3.5 bg-navy hover:bg-safari text-white text-[8px] font-black uppercase tracking-widest rounded-full flex items-center gap-1.5 shadow-sm active:scale-95 transition-all select-none cursor-pointer"
                     >
                       <span>Reserve Spot</span>
                       <ArrowRight size={9} />
@@ -138,7 +139,7 @@ export const UpcomingExperiences: React.FC<UpcomingExperiencesProps> = ({ events
                 whileInView={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.05 }}
                 viewport={{ once: true }}
-                onClick={onViewAll}
+                onClick={() => onEventClick(event)}
                 className="bg-white rounded-2xl overflow-hidden border border-navy/5 shadow-sm hover:shadow-md hover:-translate-y-[2px] transition-all duration-300 flex flex-col h-full group cursor-pointer"
               >
                 {/* Event Image Zone - 16:9 Aspect Ratio */}
@@ -196,9 +197,9 @@ export const UpcomingExperiences: React.FC<UpcomingExperiencesProps> = ({ events
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        onViewAll();
+                        onEventClick(event);
                       }}
-                      className="h-7 px-2.5 bg-navy hover:bg-safari text-white text-[8px] font-black uppercase tracking-widest rounded-full flex items-center gap-1 shadow-sm active:scale-95 transition-all select-none"
+                      className="h-7 px-2.5 bg-navy hover:bg-safari text-white text-[8px] font-black uppercase tracking-widest rounded-full flex items-center gap-1 shadow-sm active:scale-95 transition-all select-none cursor-pointer"
                     >
                       <span>Reserve</span>
                       <ArrowRight size={8} />

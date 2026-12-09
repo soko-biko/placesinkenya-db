@@ -17,6 +17,8 @@ const WhereToGo = lazy(() => import('./components/WhereToGo').then(m => ({ defau
 const OperatorsList = lazy(() => import('./components/OperatorsList').then(m => ({ default: m.OperatorsList })));
 const MyKenya = lazy(() => import('./components/MyKenya').then(m => ({ default: m.MyKenya })));
 const PlaceDetailModal = lazy(() => import('./components/PlaceDetailModal').then(m => ({ default: m.PlaceDetailModal })));
+const EventDetailModal = lazy(() => import('./components/EventDetailModal').then(m => ({ default: m.EventDetailModal })));
+const OperatorDetailModal = lazy(() => import('./components/OperatorDetailModal').then(m => ({ default: m.OperatorDetailModal })));
 const AuthFlow = lazy(() => import('./components/AuthFlow').then(m => ({ default: m.AuthFlow })));
 const AdminDashboard = lazy(() => import('./components/AdminDashboard').then(m => ({ default: m.AdminDashboard })));
 
@@ -72,6 +74,8 @@ const App: React.FC = () => {
   const [activePage, setActivePage] = useState<string>('home');
   const [destinationFilter, setDestinationFilter] = useState({ query: '', category: 'ALL' as PlaceCategory | 'ALL', city: '' });
   const [selectedPlace, setSelectedPlace] = useState<Place | null>(null);
+  const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
+  const [selectedOperator, setSelectedOperator] = useState<TourOperator | null>(null);
   const [savedItems, setSavedItems] = useState<SavedItem[]>([]);
   const [userReviews, setUserReviews] = useState<Rating[]>([]);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
@@ -261,12 +265,16 @@ const App: React.FC = () => {
 
             <UpcomingExperiences 
               events={mergedEvents} 
+              onEventClick={(event) => setSelectedEvent(event)}
               onViewAll={() => setActivePage('where-to-go')}
             />
             
             {/* REMOVED: Hubs section removed per design update */}
 
-            <OperatorSpotlight operators={displayOperators} />
+            <OperatorSpotlight 
+              operators={displayOperators} 
+              onOperatorClick={(operator) => setSelectedOperator(operator)}
+            />
 
             <StatsBar />
 
@@ -468,18 +476,36 @@ const App: React.FC = () => {
         </Container>
       </footer>
 
-      {/* Detail Modal */}
-      {selectedPlace && (
-        <PlaceDetailModal 
-          place={selectedPlace}
-          onClose={() => setSelectedPlace(null)}
-          onAddToTrip={(p, date) => { handleSaveItem(p.id, false, date); setSelectedPlace(null); }}
-          onExploreOperators={openOperatorView}
-          onAddReview={handleAddReview}
-          savedItem={savedItems.find(i => i.placeId === selectedPlace.id)}
-          operators={displayOperators}
-        />
-      )}
+      {/* Detail Modals */}
+      <Suspense fallback={null}>
+        {selectedPlace && (
+          <PlaceDetailModal 
+            place={selectedPlace}
+            onClose={() => setSelectedPlace(null)}
+            onAddToTrip={(p, date) => { handleSaveItem(p.id, false, date); setSelectedPlace(null); }}
+            onExploreOperators={openOperatorView}
+            onAddReview={handleAddReview}
+            savedItem={savedItems.find(i => i.placeId === selectedPlace.id)}
+            operators={displayOperators}
+          />
+        )}
+
+        {selectedEvent && (
+          <EventDetailModal
+            event={selectedEvent}
+            onClose={() => setSelectedEvent(null)}
+            isSaved={savedItemIds.includes(selectedEvent.id)}
+            onAddToTrip={handleSaveEvent}
+          />
+        )}
+
+        {selectedOperator && (
+          <OperatorDetailModal
+            operator={selectedOperator}
+            onClose={() => setSelectedOperator(null)}
+          />
+        )}
+      </Suspense>
 
       {/* Auth Flow */}
       <AnimatePresence>

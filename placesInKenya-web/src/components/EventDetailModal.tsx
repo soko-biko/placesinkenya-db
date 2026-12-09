@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { X, MapPin, Calendar, Users, Star, Share2, ShieldCheck, ArrowRight, ExternalLink, CheckCircle2 } from 'lucide-react';
+import { X, MapPin, Calendar, Star, Share2, ShieldCheck, ExternalLink, CheckCircle2 } from 'lucide-react';
 import { Event } from '../types';
 import { motion } from 'motion/react';
+import { normalizeExternalUrl } from '../utils/links';
 
 interface EventDetailModalProps {
   event: Event;
@@ -194,35 +195,46 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({ event, onClo
               </div>
             </motion.div>
           )}
-          <div className="flex gap-2 sm:gap-3 items-center">
-            
-            {/* Primary Reserve Button */}
-            <a 
-              href={event.bookingLink || 'https://wa.me/254700000000'}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => {
-                onAddToTrip?.(event);
-                setShowSuccess(true);
-              }}
-              className={`flex-1 h-11 bg-safari hover:bg-safari/95 text-white rounded-full font-black uppercase text-[10px] tracking-wider flex items-center justify-center gap-2 shadow-lg transition-all ${isFull ? 'pointer-events-none opacity-40 grayscale' : ''}`}
-            >
-              <ExternalLink size={12} />
-              <span>{isFull ? 'Sold Out' : 'Reserve My Spot'}</span>
-            </a>
+          {(() => {
+            const platforms = (event.bookingPlatforms || []).filter(p => p.url && p.url.trim());
+            const fallbackUrl = normalizeExternalUrl(event.bookingLink) || 'https://wa.me/254700000000';
+            const displayPlatforms = platforms.length > 0
+              ? platforms
+              : [{ platform: 'Reserve My Spot', url: fallbackUrl }];
 
-            {/* Broadcast action button */}
-            <button 
-              onClick={() => {
-                navigator.clipboard.writeText(`Join me at "${event.title}" on PlacesInKenya! 🇰🇪`);
-                alert('Event share link copied!');
-              }}
-              className="px-4.5 h-11 bg-navy/5 hover:bg-navy/10 text-navy rounded-full text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-            >
-              <Share2 size={12} className="text-safari" />
-              <span>Share</span>
-            </button>
-          </div>
+            return (
+              <div className="flex flex-wrap gap-2 sm:gap-2.5 items-center">
+                {displayPlatforms.map((bp, idx) => (
+                  <a
+                    key={`${bp.platform}-${idx}`}
+                    href={normalizeExternalUrl(bp.url) || fallbackUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => {
+                      onAddToTrip?.(event);
+                      setShowSuccess(true);
+                    }}
+                    className={`flex-1 min-w-[140px] h-11 px-4 ${idx === 0 ? 'bg-safari hover:bg-safari/95 text-white shadow-lg' : 'bg-navy hover:bg-navy/90 text-white shadow-sm'} rounded-full font-black uppercase text-[10px] tracking-wider flex items-center justify-center gap-1.5 transition-all whitespace-nowrap ${isFull ? 'pointer-events-none opacity-40 grayscale' : ''}`}
+                  >
+                    <ExternalLink size={12} />
+                    <span>{isFull ? 'Sold Out' : (platforms.length > 0 ? `Book via ${bp.platform}` : 'Reserve My Spot')}</span>
+                  </a>
+                ))}
+
+                {/* Broadcast action button */}
+                <button
+                  onClick={() => {
+                    navigator.clipboard.writeText(`Join me at "${event.title}" on PlacesInKenya! 🇰🇪`);
+                    alert('Event share link copied!');
+                  }}
+                  className="px-4.5 h-11 bg-navy/5 hover:bg-navy/10 text-navy rounded-full text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer transition-colors shrink-0"
+                >
+                  <Share2 size={12} className="text-safari" />
+                  <span>Share</span>
+                </button>
+              </div>
+            );
+          })()}
         </div>
 
       </div>
