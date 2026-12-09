@@ -5,9 +5,10 @@ import { Hero } from './components/Hero';
 import { PlaceCard } from './components/PlaceCard';
 import { LOGO, LOGO_URL, MOCK_PLACES, MOCK_OPERATORS, MOCK_EVENTS } from './constants';
 import { Place, TourOperator, SavedItem, PlaceCategory, Event, Rating } from './types';
-import { X, Mail, Lock, ShieldCheck, Plus, AlertCircle, CheckCircle2, MapPin, Star, Calendar, ArrowRight, ChevronRight, Search, ChevronDown } from 'lucide-react';
+import { X, Mail, Lock, ShieldCheck, Plus, AlertCircle, CheckCircle2, MapPin, Star, Calendar, ArrowRight, ChevronRight, Search, ChevronDown, Phone, MessageCircle } from 'lucide-react';
 import { useAuth } from './context/AuthContext';
-import { usePlaces, useTrendingPlaces, useOperators, useEvents } from './hooks/useFirestore';
+import { usePlaces, useTrendingPlaces, useOperators, useEvents, useSiteSettings } from './hooks/useFirestore';
+import { DEFAULT_SITE_SETTINGS } from './firebase/services';
 import { motion, AnimatePresence } from 'motion/react';
 
 // Lazy Components
@@ -32,21 +33,21 @@ import { PartnerInviteStrip } from './components/PartnerInviteStrip';
 import { Container } from './components/Container';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
-const SkeletonLoader = () => (
+const SkeletonLoader: React.FC<{ logoUrl?: string; siteName?: string }> = ({ logoUrl = LOGO_URL, siteName = 'PlacesInKenya' }) => (
     <div className="min-h-screen bg-off-white flex flex-col items-center justify-center space-y-6 relative overflow-hidden">
         {/* Website Logo as background image */}
         <div 
           className="absolute inset-0 bg-center bg-no-repeat bg-contain opacity-10 pointer-events-none scale-75"
-          style={{ backgroundImage: `url("${LOGO_URL}")` }}
+          style={{ backgroundImage: `url("${logoUrl}")` }}
         />
         <div className="relative z-10 w-24 h-24 bg-white/90 backdrop-blur-md rounded-3xl shadow-xl border border-navy/5 flex items-center justify-center p-4 animate-pulse">
             <img 
-              src={LOGO_URL} 
-              alt="PlacesInKenya" 
+              src={logoUrl} 
+              alt={siteName} 
               className="w-full h-full object-contain"
             />
         </div>
-        <p className="relative z-10 text-xs font-bold uppercase tracking-[0.3em] text-navy/40 animate-pulse">Loading PlacesInKenya...</p>
+        <p className="relative z-10 text-xs font-bold uppercase tracking-[0.3em] text-navy/40 animate-pulse">Loading {siteName}...</p>
     </div>
 );
 
@@ -93,6 +94,39 @@ const App: React.FC = () => {
   const { places: trendingPlaces, loading: trendingLoading } = useTrendingPlaces();
   const { operators, loading: operatorsLoading } = useOperators();
   const { events: firestoreEvents } = useEvents();
+  const { settings: siteSettings } = useSiteSettings();
+
+  // Dynamic CSS brand color variables & document title sync
+  useEffect(() => {
+    const root = document.documentElement;
+    const colors = siteSettings.colors || DEFAULT_SITE_SETTINGS.colors!;
+    if (colors.primary) {
+      root.style.setProperty('--color-primary', colors.primary);
+      root.style.setProperty('--color-navy', colors.primary);
+    }
+    if (colors.secondary) {
+      root.style.setProperty('--color-secondary', colors.secondary);
+      root.style.setProperty('--color-safari', colors.secondary);
+    }
+    if (colors.cream) {
+      root.style.setProperty('--color-cream', colors.cream);
+    }
+    if (colors.background) {
+      root.style.setProperty('--color-background', colors.background);
+      root.style.setProperty('--color-off-white', colors.background);
+    }
+    if (colors.text) {
+      root.style.setProperty('--color-text', colors.text);
+      root.style.setProperty('--color-text-dark', colors.text);
+    }
+    if (siteSettings.siteName) {
+      document.title = siteSettings.siteName;
+    }
+    if (siteSettings.siteTagline) {
+      const descMeta = document.querySelector('meta[name="description"]');
+      if (descMeta) descMeta.setAttribute('content', siteSettings.siteTagline);
+    }
+  }, [siteSettings]);
 
   const [customEvents, setCustomEvents] = useState<Event[]>([]);
   const [customPlaces, setCustomPlaces] = useState<Place[]>([]);
@@ -205,18 +239,45 @@ const App: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const rawEvents = [...firestoreEvents, ...customEvents, ...MOCK_EVENTS];
+  const hiddenPlaces = new Set(siteSettings.hiddenMockIds?.places || []);
+  const hiddenEvents = new Set(siteSettings.hiddenMockIds?.events || []);
+  const hiddenProviders = new Set(siteSettings.hiddenMockIds?.providers || []);
+
+  const rawEvents = [
+    ...firestoreEvents.filter(e => e.status !== 'DRAFT' && e.status !== 'ARCHIVED'),
+    ...customEvents,
+    ...MOCK_EVENTS.filter(me => !hiddenEvents.has(me.id))
+  ];
   const mergedEvents = rawEvents.filter((ev, idx, self) => self.findIndex(e => e.id === ev.id) === idx);
 
-  const rawPlaces = [...customPlaces, ...places];
+  const normalizedCustomPlaces = customPlaces.map((p: any) => ({
+    ...p,
+    name: p.name || p.title || 'Featured Place'
+  }));
+  const rawPlaces: Place[] = [
+    ...normalizedCustomPlaces,
+    ...places.filter(p => p.status !== 'DRAFT' && p.status !== 'ARCHIVED')
+  ];
   MOCK_PLACES.forEach(mp => {
-    if (!rawPlaces.some(p => p.id === mp.id)) rawPlaces.push(mp);
+    if (!hiddenPlaces.has(mp.id) && !rawPlaces.some(p => p.id === mp.id)) {
+      rawPlaces.push(mp);
+    }
   });
-  const allDisplayPlaces = rawPlaces;
+  const allDisplayPlaces = rawPlaces.filter((pl, idx, self) => self.findIndex(p => p.id === pl.id) === idx);
 
-  const rawOperators = [...operators];
+  const displayTrendingPlaces = allDisplayPlaces.filter(p => p.isTrending);
+  const heroTrending = displayTrendingPlaces.length > 0
+    ? displayTrendingPlaces
+    : trendingPlaces.filter(p => p.status !== 'DRAFT' && p.status !== 'ARCHIVED');
+
+  const rawOperators: TourOperator[] = operators.map(o => ({
+    ...o,
+    isVerified: o.isVerified ?? o.verified ?? false
+  }));
   MOCK_OPERATORS.forEach(mo => {
-    if (!rawOperators.some(o => o.id === mo.id)) rawOperators.push(mo);
+    if (!hiddenProviders.has(mo.id) && !rawOperators.some(o => o.id === mo.id)) {
+      rawOperators.push(mo);
+    }
   });
   const displayOperators = rawOperators;
   const filteredOperators = operatorFilter.length > 0 
@@ -255,10 +316,10 @@ const App: React.FC = () => {
       case 'home':
         return (
           <motion.main key="home" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="pb-0 overflow-x-hidden">
-            <Hero onSearch={handleHeroSearch} trendingPlaces={trendingPlaces.length > 0 ? trendingPlaces : MOCK_PLACES.filter(p => p.isTrending)} />
+            <Hero onSearch={handleHeroSearch} trendingPlaces={heroTrending} />
             
             <TrendingNow 
-              places={trendingPlaces.length > 0 ? trendingPlaces : MOCK_PLACES.filter(p => p.isTrending)} 
+              places={heroTrending} 
               onPlaceClick={(place) => setSelectedPlace(place)}
               onViewAll={() => handleNavigate('destinations')}
             />
@@ -287,6 +348,7 @@ const App: React.FC = () => {
             initialPlaces={allDisplayPlaces}
             initialSearch={destinationFilter.query}
             initialCategory={destinationFilter.category}
+            initialCity={destinationFilter.city}
             onPlaceClick={setSelectedPlace}
             onSave={(id) => handleSaveItem(id)}
             savedItemIds={savedItemIds}
@@ -325,15 +387,21 @@ const App: React.FC = () => {
             <div className="max-w-[450px] mx-auto px-6 text-center space-y-8">
               <div className="w-16 h-16 bg-white/5 rounded-2xl flex items-center justify-center mx-auto text-safari border border-white/10 shadow-2xl"><Lock size={32} /></div>
               <div className="space-y-3">
-                <span className="text-safari font-bold uppercase tracking-[0.4em] text-[10px]">My Kenya</span>
-                <h2 className="text-3xl sm:text-4xl font-serif font-bold text-white">Your Saved Places & Events</h2>
-                <p className="text-white/40 text-sm sm:text-base font-light italic leading-relaxed">Sign in to access your custom itinerary, saved places, and your reviews.</p>
+                <span className="text-safari font-bold uppercase tracking-[0.4em] text-[10px]">
+                  {siteSettings.tripsBadge || 'My Kenya'}
+                </span>
+                <h2 className="text-3xl sm:text-4xl font-serif font-bold text-white">
+                  {siteSettings.tripsTitle || 'Your Saved Places & Events'}
+                </h2>
+                <p className="text-white/40 text-sm sm:text-base font-light italic leading-relaxed">
+                  {siteSettings.tripsSubtitle || 'Sign in to access your custom itinerary, saved places, and your reviews.'}
+                </p>
               </div>
               <button 
                 onClick={() => { setAuthMode('login'); setIsAuthOpen(true); }} 
                 className="w-full h-14 bg-safari text-white rounded-2xl font-black uppercase tracking-[0.2em] text-[11px] shadow-2xl shadow-safari/20 transition-all active:scale-95 flex items-center justify-center gap-4 group"
               >
-                Sign In to Start Planning <ArrowRight size={16} className="group-hover:translate-x-2 transition-transform" />
+                {siteSettings.tripsSignInButton || 'Sign In to Start Planning'} <ArrowRight size={16} className="group-hover:translate-x-2 transition-transform" />
               </button>
             </div>
           </div>
@@ -346,6 +414,18 @@ const App: React.FC = () => {
         return null;
     }
   };
+
+  const footerCfg = siteSettings.footer || DEFAULT_SITE_SETTINGS.footer!;
+  const socialCfg = siteSettings.socialLinks || DEFAULT_SITE_SETTINGS.socialLinks!;
+  const resolvedLogoUrl = siteSettings.logoUrl || LOGO_URL;
+  const resolvedSiteName = siteSettings.siteName || 'PlacesInKenya';
+  const socialEntries = [
+    { key: 'facebook', url: socialCfg.facebook, label: 'F' },
+    { key: 'instagram', url: socialCfg.instagram, label: 'I' },
+    { key: 'twitter', url: socialCfg.twitter, label: 'T' },
+    { key: 'linkedin', url: socialCfg.linkedin, label: 'L' },
+    { key: 'whatsapp', url: socialCfg.whatsapp, label: 'W' },
+  ].filter(item => Boolean(item.url && item.url.trim()));
 
   return (
     <div className="min-h-screen bg-background transition-all duration-500 overflow-x-hidden scrollbar-hide text-navy font-sans">
@@ -360,7 +440,7 @@ const App: React.FC = () => {
 
       <div className="pt-0 pb-16 lg:pb-0">
         <ErrorBoundary>
-          <Suspense fallback={<SkeletonLoader />}>
+          <Suspense fallback={<SkeletonLoader logoUrl={resolvedLogoUrl} siteName={resolvedSiteName} />}>
             <AnimatePresence mode="wait">
               {renderPage()}
             </AnimatePresence>
@@ -380,34 +460,59 @@ const App: React.FC = () => {
                 onClick={() => { setActivePage('home'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
               >
                 <img 
-                  src="https://lh3.googleusercontent.com/d/1G9iYeJQ4q67zu7dBwjXm9BTz_boLAzco" 
-                  alt="PlacesInKenya Logo" 
+                  src={resolvedLogoUrl} 
+                  alt={`${resolvedSiteName} Logo`} 
                   className="h-14 w-14 object-contain -ml-4 -mr-4.5 shrink-0 transition-transform duration-300 group-hover:scale-105" 
                 />
-                <span className="font-serif text-xl sm:text-2xl font-bold text-white group-hover:text-safari transition-colors">PlacesInKenya</span>
+                <span className="font-serif text-xl sm:text-2xl font-bold text-white group-hover:text-safari transition-colors">{resolvedSiteName}</span>
               </div>
               <p className="text-white/40 text-xs sm:text-sm leading-relaxed max-w-xs">
-                Kenya's most comprehensive destination guide. Discover amazing places and experiences across Kenya.
+                {footerCfg.description}
               </p>
+
+              {/* Concierge Contact Details */}
+              {(siteSettings.contactEmail || siteSettings.contactPhone || siteSettings.contactLocation) && (
+                <div className="space-y-1.5 pt-1 text-xs text-white/50">
+                  {siteSettings.contactEmail && (
+                    <a href={`mailto:${siteSettings.contactEmail}`} className="flex items-center gap-2 hover:text-white transition-colors">
+                      <Mail size={12} className="text-safari shrink-0" />
+                      <span className="truncate">{siteSettings.contactEmail}</span>
+                    </a>
+                  )}
+                  {siteSettings.contactPhone && (
+                    <a href={`tel:${siteSettings.contactPhone.replace(/\s+/g, '')}`} className="flex items-center gap-2 hover:text-white transition-colors">
+                      <Phone size={12} className="text-safari shrink-0" />
+                      <span>{siteSettings.contactPhone}</span>
+                    </a>
+                  )}
+                  {siteSettings.contactLocation && (
+                    <p className="flex items-center gap-2 text-white/45">
+                      <MapPin size={12} className="text-safari shrink-0" />
+                      <span>{siteSettings.contactLocation}</span>
+                    </p>
+                  )}
+                </div>
+              )}
+
               {/* Social icons with hover lift */}
               <div className="flex gap-4 pt-2">
-                {['facebook', 'instagram', 'twitter', 'linkedin'].map((social) => (
+                {socialEntries.map((social) => (
                   <a 
-                    key={social} 
-                    href={`https://${social}.com`} 
+                    key={social.key} 
+                    href={social.url} 
                     target="_blank" 
                     rel="noreferrer"
                     className="w-10 h-10 rounded-full border border-white/10 flex items-center justify-center text-white/50 hover:text-white hover:-translate-y-[2px] hover:border-white/30 transition-all duration-300 bg-white/5 active:scale-95"
-                    title={social}
+                    title={social.key}
                   >
-                    <span className="text-xs uppercase font-extrabold tracking-widest text-[8px]">{social.charAt(0)}</span>
+                    <span className="text-xs uppercase font-extrabold tracking-widest text-[8px]">{social.label}</span>
                   </a>
                 ))}
               </div>
             </div>
             
             {/* Categories Column */}
-            <FooterSection title="Establishments">
+            <FooterSection title={footerCfg.categoriesTitle || 'Establishments'}>
               <ul className="space-y-4">
                 {[
                   { label: 'Restaurants', id: PlaceCategory.RESTAURANT },
@@ -430,29 +535,29 @@ const App: React.FC = () => {
             </FooterSection>
 
             {/* Quick Links Column */}
-            <FooterSection title="Support">
+            <FooterSection title={footerCfg.supportTitle || 'Support'}>
               <ul className="space-y-4">
-                <li><button onClick={() => handleNavigate('home')} className="text-white/50 hover:text-white transition-colors text-[11px] font-bold uppercase tracking-wider tap-target">All Destinations</button></li>
-                <li><button onClick={() => handleNavigate('where-to-go')} className="text-white/50 hover:text-white transition-colors text-[11px] font-bold uppercase tracking-wider tap-target">Upcoming Events</button></li>
-                <li><button onClick={() => handleNavigate('trips')} className="text-white/50 hover:text-white transition-colors text-[11px] font-bold uppercase tracking-wider tap-target">Trip Planner</button></li>
-                <li><button onClick={() => handleNavigate('operators')} className="text-white/50 hover:text-white transition-colors text-[11px] font-bold uppercase tracking-wider tap-target">Search Operators</button></li>
+                <li><button onClick={() => handleNavigate('home')} className="text-white/50 hover:text-white transition-colors text-[11px] font-bold uppercase tracking-wider tap-target">{footerCfg.supportLinks.allDestinations}</button></li>
+                <li><button onClick={() => handleNavigate('where-to-go')} className="text-white/50 hover:text-white transition-colors text-[11px] font-bold uppercase tracking-wider tap-target">{footerCfg.supportLinks.upcomingEvents}</button></li>
+                <li><button onClick={() => handleNavigate('trips')} className="text-white/50 hover:text-white transition-colors text-[11px] font-bold uppercase tracking-wider tap-target">{footerCfg.supportLinks.tripPlanner}</button></li>
+                <li><button onClick={() => handleNavigate('operators')} className="text-white/50 hover:text-white transition-colors text-[11px] font-bold uppercase tracking-wider tap-target">{footerCfg.supportLinks.searchOperators}</button></li>
               </ul>
             </FooterSection>
 
             {/* Newsletter Column */}
             <div className="space-y-6">
-              <h4 className="font-bold uppercase tracking-widest text-[11px] text-safari">Newsletter</h4>
+              <h4 className="font-bold uppercase tracking-widest text-[11px] text-safari">{footerCfg.newsletterTitle}</h4>
               <p className="text-white/40 text-sm leading-relaxed">
-                Receive the weekly curated digest of hidden spaces and premium experiences in Kenya.
+                {footerCfg.newsletterSubtitle}
               </p>
               {/* Inline pill input + primary colored button */}
               <form 
-                onSubmit={(e) => { e.preventDefault(); alert("Successfully joined the PlacesInKenya digest!"); }}
+                onSubmit={(e) => { e.preventDefault(); alert(footerCfg.newsletterSuccessMessage || 'Successfully joined the digest!'); }}
                 className="relative flex items-center w-full max-w-sm h-12 bg-white/5 border border-white/10 rounded-full focus-within:border-white/30 p-1 group transition-all"
               >
                 <input 
                   type="email" 
-                  placeholder="Your email address" 
+                  placeholder={footerCfg.newsletterPlaceholder} 
                   className="w-full bg-transparent pl-4 pr-24 text-white text-xs outline-none font-sans placeholder:text-white/30"
                   required
                 />
@@ -460,17 +565,17 @@ const App: React.FC = () => {
                   type="submit" 
                   className="absolute right-1 top-1 bottom-1 px-4 bg-safari hover:bg-safari/90 text-white rounded-full text-[9px] font-black uppercase tracking-widest transition-all duration-300 active:scale-95 shadow-md shrink-0"
                 >
-                  Join
+                  {footerCfg.newsletterButton}
                 </button>
               </form>
             </div>
           </div>
 
           <div className="pt-10 border-t border-white/5 flex flex-col md:flex-row justify-between items-center gap-6">
-            <p className="text-white/20 text-[10px] font-bold uppercase tracking-[0.2em]">&copy; 2026 PlacesInKenya. All Rights Reserved.</p>
+            <p className="text-white/20 text-[10px] font-bold uppercase tracking-[0.2em]">{footerCfg.copyrightText || siteSettings.footerText}</p>
             <div className="flex gap-10">
-               <a href="#" className="text-white/20 hover:text-white transition-colors text-[10px] font-bold uppercase tracking-widest">Privacy</a>
-               <a href="#" className="text-white/20 hover:text-white transition-colors text-[10px] font-bold uppercase tracking-widest">Terms</a>
+               <a href={footerCfg.privacyUrl || '#'} className="text-white/20 hover:text-white transition-colors text-[10px] font-bold uppercase tracking-widest">{footerCfg.privacyLabel}</a>
+               <a href={footerCfg.termsUrl || '#'} className="text-white/20 hover:text-white transition-colors text-[10px] font-bold uppercase tracking-widest">{footerCfg.termsLabel}</a>
             </div>
           </div>
         </Container>

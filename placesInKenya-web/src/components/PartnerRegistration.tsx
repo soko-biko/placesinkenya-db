@@ -31,6 +31,8 @@ import {
 import { db } from '../firebase/config';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { Registration } from '../types';
+import { useSiteSettings } from '../hooks/useFirestore';
+import { KENYA_REGIONS, ALL_SUGGESTED_TOWNS, normalizeRegionName } from '../utils/regions';
 
 const STEPS = [
   { id: 1, title: 'Identity', icon: <Building2 className="w-5 h-5" /> },
@@ -58,6 +60,7 @@ interface UploadedDocument {
 }
 
 export const PartnerRegistration: React.FC = () => {
+  const { settings } = useSiteSettings();
   const [step, setStep] = useState(0); // 0 is Landing, 1-3 are Form steps, 4 is Success
   const [type, setType] = useState<Registration['type'] | ''>('');
   const [formData, setFormData] = useState<Partial<Registration>>({
@@ -69,6 +72,9 @@ export const PartnerRegistration: React.FC = () => {
       services: [],
       languages: [],
       specialties: [],
+      region: '',
+      town: '',
+      location: '',
       latitude: undefined,
       longitude: undefined
     }
@@ -281,8 +287,18 @@ export const PartnerRegistration: React.FC = () => {
           ...galleryDocs.filter(d => d.type.startsWith('image/')).map(d => d.dataUrl)
         ];
 
+        const normalizedReg = normalizeRegionName(formData.details?.region) || formData.details?.region?.trim() || '';
+        const cleanTown = formData.details?.town?.trim() || '';
+        const composedLocation = [cleanTown, normalizedReg].filter(Boolean).join(', ') || formData.details?.location || 'Kenya';
+
         const registrationData = {
           ...formData,
+          details: {
+            ...formData.details,
+            region: normalizedReg,
+            town: cleanTown,
+            location: composedLocation
+          },
           type,
           status: 'PENDING',
           submittedAt: new Date().toISOString(),
@@ -310,7 +326,9 @@ export const PartnerRegistration: React.FC = () => {
           id: customPlaceId,
           title: formData.businessName,
           category: type === 'HOTEL' ? 'HOTEL' : type === 'RESTAURANT' ? 'RESTAURANT' : type === 'SHOPPING' ? 'SHOPPING' : 'EXPERIENCE',
-          location: formData.details?.location || 'Nairobi, Kenya',
+          region: normalizedReg || undefined,
+          town: cleanTown || undefined,
+          location: composedLocation,
           description: formData.description || 'Verified Partner Venue',
           imageUrl: logoDoc && logoDoc.type.startsWith('image/') ? logoDoc.dataUrl : 'https://images.unsplash.com/photo-1547448415-e9f5b28e570d',
           rating: 4.9,
@@ -372,8 +390,8 @@ export const PartnerRegistration: React.FC = () => {
         <section id="reg-selector" className="py-16 sm:py-20 bg-navy rounded-t-[40px] sm:rounded-t-[60px]">
            <div className="max-w-7xl mx-auto px-6 text-center space-y-12">
               <div className="space-y-2">
-                 <h2 className="text-3xl md:text-5xl font-serif font-bold text-white">Choose Your Path</h2>
-                 <p className="text-white/50 text-xs sm:text-sm italic">Select the category that best represents your professional offering.</p>
+                 <h2 className="text-3xl md:text-5xl font-serif font-bold text-white">{settings.partnerPathTitle || 'Choose Your Path'}</h2>
+                 <p className="text-white/50 text-xs sm:text-sm italic">{settings.partnerPathSubtitle || 'Select the category that best represents your professional offering.'}</p>
               </div>
               
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3" style={{ gap: '12px' }}>
@@ -405,9 +423,9 @@ export const PartnerRegistration: React.FC = () => {
                  className="mt-12 bg-gradient-to-r from-safari/20 to-navy border border-safari/20 rounded-3xl p-6 sm:p-10 text-left flex flex-col md:flex-row justify-between items-center gap-6 max-w-5xl mx-auto"
                >
                  <div className="space-y-2">
-                   <h3 className="text-xl sm:text-2xl font-serif font-bold text-white">Are you hosting an Event?</h3>
+                   <h3 className="text-xl sm:text-2xl font-serif font-bold text-white">{settings.partnerEventCalloutTitle || 'Are you hosting an Event?'}</h3>
                    <p className="text-white/60 text-xs sm:text-sm leading-relaxed max-w-xl">
-                     Publish workshops, food gatherings, safaris, and cultural events directly to PlacesInKenya events.
+                     {settings.partnerEventCalloutSubtitle || 'Publish workshops, food gatherings, safaris, and cultural events directly to PlacesInKenya events.'}
                    </p>
                  </div>
                  <button 
@@ -417,7 +435,7 @@ export const PartnerRegistration: React.FC = () => {
                    }}
                    className="h-11 px-6 bg-safari hover:bg-safari/90 text-white font-black uppercase tracking-wider text-[9px] rounded-full flex items-center gap-2.5 shadow-lg hover:scale-[1.02] active:scale-95 transition-all shrink-0 cursor-pointer w-fit self-center sm:self-auto"
                  >
-                   List Event Instead <Calendar size={14} />
+                   {settings.partnerEventCalloutButton || 'List Event Instead'} <Calendar size={14} />
                  </button>
                </motion.div>
            </div>
@@ -837,16 +855,63 @@ export const PartnerRegistration: React.FC = () => {
                            />
                            <p className="text-[9px] text-navy/20 ml-4 italic text-left">Travelers clicking Contact Operator will connect directly to this WhatsApp number.</p>
                         </div>
-                        <div className="space-y-3">
-                           <label className="text-[10px] font-black uppercase tracking-widest text-navy/40 ml-4">Region / Operating Place (e.g. Nairobi, Diani, Naivasha, Masai Mara)</label>
-                           <input 
-                             type="text" 
-                             value={formData.details?.location || ''}
-                             onChange={(e) => handleDetailChange('location', e.target.value)}
-                             placeholder="e.g. Nairobi, Mombasa, Diani, Naivasha, Masai Mara"
-                             className="w-full h-18 bg-white border border-navy/5 rounded-3xl px-8 font-medium text-navy focus:ring-4 focus:ring-safari/10 outline-none transition-all tap-target"
-                           />
-                           <p className="text-[9px] text-navy/20 ml-4 italic text-left">Specify your primary region to enable geographical filtering on the map and catalog.</p>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                           <div className="space-y-3">
+                              <label className="text-[10px] font-black uppercase tracking-widest text-navy/40 ml-4">Region Business Is In</label>
+                              <input 
+                                type="text" 
+                                list="pk-partner-regions"
+                                value={formData.details?.region || ''}
+                                onChange={(e) => {
+                                  const nextRegion = e.target.value;
+                                  const nextTown = formData.details?.town || '';
+                                  setFormData(prev => ({
+                                    ...prev,
+                                    details: {
+                                      ...prev.details,
+                                      region: nextRegion,
+                                      location: [nextTown, nextRegion].filter(Boolean).join(', ')
+                                    }
+                                  }));
+                                }}
+                                placeholder="e.g. Nairobi, Coastline, Rift Valley, Mt. Kenya"
+                                className="w-full h-18 bg-white border border-navy/5 rounded-3xl px-8 font-medium text-navy focus:ring-4 focus:ring-safari/10 outline-none transition-all tap-target"
+                              />
+                              <datalist id="pk-partner-regions">
+                                {KENYA_REGIONS.map(r => (
+                                  <option key={r.id} value={r.label} />
+                                ))}
+                              </datalist>
+                           </div>
+
+                           <div className="space-y-3">
+                              <label className="text-[10px] font-black uppercase tracking-widest text-navy/40 ml-4">Town Business Is In</label>
+                              <input 
+                                type="text" 
+                                list="pk-partner-towns"
+                                value={formData.details?.town || ''}
+                                onChange={(e) => {
+                                  const nextTown = e.target.value;
+                                  const nextRegion = formData.details?.region || '';
+                                  setFormData(prev => ({
+                                    ...prev,
+                                    details: {
+                                      ...prev.details,
+                                      town: nextTown,
+                                      location: [nextTown, nextRegion].filter(Boolean).join(', ')
+                                    }
+                                  }));
+                                }}
+                                placeholder="e.g. Westlands, Diani, Naivasha, Nanyuki"
+                                className="w-full h-18 bg-white border border-navy/5 rounded-3xl px-8 font-medium text-navy focus:ring-4 focus:ring-safari/10 outline-none transition-all tap-target"
+                              />
+                              <datalist id="pk-partner-towns">
+                                {(KENYA_REGIONS.find(r => r.label.toLowerCase() === normalizeRegionName(formData.details?.region).toLowerCase())?.suggestedTowns || ALL_SUGGESTED_TOWNS).map(t => (
+                                  <option key={t} value={t} />
+                                ))}
+                              </datalist>
+                           </div>
+                           <p className="md:col-span-2 text-[9px] text-navy/30 ml-4 italic text-left -mt-3">Enter both your region and town so travelers can discover your business under Geographical Hub and active region towns on the map.</p>
                         </div>
 
                         <div className="space-y-3">
@@ -1192,6 +1257,22 @@ export const PartnerRegistration: React.FC = () => {
                               <p className="text-[9px] font-black uppercase tracking-widest text-navy/20">Mobile Secure</p>
                               <p className="text-sm sm:text-base font-bold text-navy/60">{formData.phone}</p>
                            </div>
+                           {(formData.details?.region || formData.details?.town) && (
+                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                               {formData.details?.region && (
+                                 <div className="space-y-2">
+                                    <p className="text-[9px] font-black uppercase tracking-widest text-navy/20">Region</p>
+                                    <p className="text-sm sm:text-base font-bold text-navy/70">{formData.details.region}</p>
+                                 </div>
+                               )}
+                               {formData.details?.town && (
+                                 <div className="space-y-2">
+                                    <p className="text-[9px] font-black uppercase tracking-widest text-navy/20">Town</p>
+                                    <p className="text-sm sm:text-base font-bold text-navy/70">{formData.details.town}</p>
+                                 </div>
+                               )}
+                             </div>
+                           )}
                            {formData.details?.bookingLink && (
                              <div className="space-y-2">
                                 <p className="text-[9px] font-black uppercase tracking-widest text-navy/20">Booking Endpoint</p>

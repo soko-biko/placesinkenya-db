@@ -5,18 +5,19 @@ import {
   doc,
   query, 
   where, 
-  orderBy, 
+  orderBy,
+  limit,
   onSnapshot
 } from 'firebase/firestore';
 import { auth, db } from '../firebase/config';
 import { Place, TourOperator, Itinerary, Event, SiteSettings } from '../types';
-import { DEFAULT_SITE_SETTINGS } from '../firebase/services';
+import { DEFAULT_SITE_SETTINGS, mergeSiteSettings } from '../firebase/services';
 
 export const useSiteSettings = () => {
   const [settings, setSettings] = useState<SiteSettings>(() => {
     const cached = localStorage.getItem('places_site_settings');
     if (cached) {
-      try { return { ...DEFAULT_SITE_SETTINGS, ...JSON.parse(cached) }; } catch (e) {}
+      try { return mergeSiteSettings(JSON.parse(cached)); } catch (e) {}
     }
     return DEFAULT_SITE_SETTINGS;
   });
@@ -28,9 +29,11 @@ export const useSiteSettings = () => {
       (docSnap) => {
         if (docSnap.exists()) {
           const data = docSnap.data() as SiteSettings;
-          const merged = { ...DEFAULT_SITE_SETTINGS, ...data };
+          const merged = mergeSiteSettings(data);
           setSettings(merged);
           localStorage.setItem('places_site_settings', JSON.stringify(merged));
+        } else {
+          setSettings(DEFAULT_SITE_SETTINGS);
         }
         setLoading(false);
       },
@@ -112,14 +115,16 @@ export const usePlaces = (filters: { category?: string } = {}) => {
       q = query(q, where('category', '==', filters.category));
     }
     
-    q = query(q, orderBy('rating', 'desc'));
+    q = query(q, limit(500));
 
     const unsubscribe = onSnapshot(q, 
       (snapshot) => {
-        const data = snapshot.docs.map(doc => ({
-          id: doc.id,
-          ...doc.data()
-        } as Place));
+        const data = snapshot.docs
+          .map(doc => ({
+            id: doc.id,
+            ...doc.data()
+          } as Place))
+          .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
         setPlaces(data);
         setLoading(false);
       },

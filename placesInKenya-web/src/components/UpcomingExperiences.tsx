@@ -29,9 +29,9 @@ export const UpcomingExperiences: React.FC<UpcomingExperiencesProps> = ({ events
       <Container className="relative z-10">
         <div className="flex flex-col md:flex-row justify-between items-end gap-4 mb-6 md:mb-8">
           <div className="space-y-1">
-            <span className="text-safari font-semibold uppercase tracking-wider text-xs">Upcoming Events</span>
+            <span className="text-safari font-semibold uppercase tracking-wider text-xs">{settings.eventsBadge || 'Upcoming Events'}</span>
             <h2 className="text-2xl sm:text-3xl font-serif font-bold text-navy tracking-tight leading-tight">
-              {settings.eventsTitle || 'Elite Experiences'}
+              {settings.eventsTitle || 'Ways to Experience Kenya'}
             </h2>
             {settings.eventsSubtitle && (
               <p className="text-navy/70 text-sm font-normal max-w-xl">
@@ -44,7 +44,7 @@ export const UpcomingExperiences: React.FC<UpcomingExperiencesProps> = ({ events
             onClick={onViewAll}
             className="group flex items-center gap-3 text-xs font-bold uppercase tracking-wider text-navy/60 hover:text-safari transition-colors shrink-0 cursor-pointer"
           >
-            View All Events <div className="w-8 h-8 rounded-full border border-navy/10 flex items-center justify-center group-hover:bg-safari group-hover:text-white transition-all"><ArrowRight size={14} /></div>
+            {settings.eventsCtaText || 'View All Events'} <div className="w-8 h-8 rounded-full border border-navy/10 flex items-center justify-center group-hover:bg-safari group-hover:text-white transition-all"><ArrowRight size={14} /></div>
           </button>
         </div>
 
@@ -201,7 +201,7 @@ export const UpcomingExperiences: React.FC<UpcomingExperiencesProps> = ({ events
                       }}
                       className="h-7 px-2.5 bg-navy hover:bg-safari text-white text-[8px] font-black uppercase tracking-widest rounded-full flex items-center gap-1 shadow-sm active:scale-95 transition-all select-none cursor-pointer"
                     >
-                      <span>Reserve</span>
+                      <span>{settings.eventsCardButtonText || 'Reserve'}</span>
                       <ArrowRight size={8} />
                     </button>
                   </div>

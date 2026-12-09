@@ -1,14 +1,19 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Users, Calendar, MapPin, Star } from 'lucide-react';
 import { Container } from './Container';
+import { useSiteSettings } from '../hooks/useFirestore';
+import { DEFAULT_SITE_SETTINGS } from '../firebase/services';
 
 export const StatsBar: React.FC = () => {
-    const stats = [
-        { label: 'Places', value: 2500, suffix: '+', icon: <MapPin size={18} /> },
-        { label: 'Events', value: 120, suffix: '+', icon: <Calendar size={18} /> },
-        { label: 'Guides', value: 500, suffix: '+', icon: <Users size={18} /> },
-        { label: 'Average Rating', value: 4.8, suffix: '', icon: <Star size={18} /> },
-    ];
+    const { settings } = useSiteSettings();
+    const icons = [<MapPin size={18} />, <Calendar size={18} />, <Users size={18} />, <Star size={18} />];
+    const configuredStats = settings.statsItems?.length ? settings.statsItems : DEFAULT_SITE_SETTINGS.statsItems!;
+    const stats = configuredStats.map((item, idx) => ({
+        label: item.label,
+        value: Number(item.value) || 0,
+        suffix: item.suffix ?? '',
+        icon: icons[idx % icons.length]
+    }));
 
     const [isVisible, setIsVisible] = useState(false);
     const sectionRef = useRef<HTMLDivElement>(null);

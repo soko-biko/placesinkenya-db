@@ -4,6 +4,7 @@ import { Star, ShieldCheck, ArrowRight, MapPin } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Container } from './Container';
 import { Card } from './Card';
+import { useSiteSettings } from '../hooks/useFirestore';
 
 interface OperatorSpotlightProps {
   operators: TourOperator[];
@@ -11,6 +12,7 @@ interface OperatorSpotlightProps {
 }
 
 export const OperatorSpotlight: React.FC<OperatorSpotlightProps> = ({ operators, onOperatorClick }) => {
+  const { settings } = useSiteSettings();
   const handleImageError = (e: React.SyntheticEvent<HTMLImageElement>) => {
     e.currentTarget.src = 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?q=80&w=600&auto=format&fit=crop';
   };
@@ -20,8 +22,11 @@ export const OperatorSpotlight: React.FC<OperatorSpotlightProps> = ({ operators,
       <Container>
         <div className="flex flex-col md:flex-row justify-between items-end gap-4 mb-6 md:mb-8">
           <div className="space-y-1">
-            <span className="text-safari font-semibold uppercase tracking-wider text-xs">Verified Professionals</span>
-            <h2 className="text-2xl sm:text-3xl font-serif font-bold text-navy tracking-tight leading-tight">Elite Tour Operators</h2>
+            <span className="text-safari font-semibold uppercase tracking-wider text-xs">{settings.operatorsBadge || 'Verified Professionals'}</span>
+            <h2 className="text-2xl sm:text-3xl font-serif font-bold text-navy tracking-tight leading-tight">{settings.operatorsTitle || 'Elite Tour Operators'}</h2>
+            {settings.operatorsSubtitle && (
+              <p className="text-navy/70 text-sm font-normal max-w-xl">{settings.operatorsSubtitle}</p>
+            )}
           </div>
         </div>
 
@@ -115,7 +120,7 @@ export const OperatorSpotlight: React.FC<OperatorSpotlightProps> = ({ operators,
                       }}
                       className="h-7 px-3 bg-navy hover:bg-safari text-white text-[8px] font-black uppercase tracking-widest rounded-full flex items-center gap-1 shadow-sm active:scale-95 transition-all select-none cursor-pointer"
                     >
-                      <span>Book Tour</span>
+                      <span>{settings.operatorsCtaText || 'Book Tour'}</span>
                       <ArrowRight size={8} />
                     </button>
                   </div>

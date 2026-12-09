@@ -2,6 +2,10 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { LogOut, User, Plus, Compass, Home, Calendar, Users } from 'lucide-react';
 
+import { useSiteSettings } from '../hooks/useFirestore';
+import { DEFAULT_SITE_SETTINGS } from '../firebase/services';
+import { LOGO_URL } from '../constants';
+
 interface NavbarProps {
   user: any;
   onLogout: () => void;
@@ -19,19 +23,24 @@ export const Navbar: React.FC<NavbarProps> = ({
   activePage,
   tripCount = 0,
 }) => {
+  const { settings } = useSiteSettings();
+  const navCfg = settings.navigation || DEFAULT_SITE_SETTINGS.navigation!;
+  const logoSrc = settings.logoUrl || LOGO_URL;
+  const brandName = settings.siteName || 'PlacesInKenya';
+
   const navItems = [
-    { id: 'home', label: 'Home' },
-    { id: 'destinations', label: 'Explore' },
-    { id: 'where-to-go', label: 'Events' },
-    { id: 'operators', label: 'Operators & Guides' },
+    { id: 'home', label: navCfg.homeLabel || 'Home' },
+    { id: 'destinations', label: navCfg.exploreLabel || 'Explore' },
+    { id: 'where-to-go', label: navCfg.eventsLabel || 'Events' },
+    { id: 'operators', label: navCfg.operatorsLabel || 'Operators & Guides' },
   ];
 
   const bottomNavItems = [
-    { id: 'home', label: 'Home', icon: <Home size={18} /> },
-    { id: 'destinations', label: 'Explore', icon: <Compass size={18} /> },
-    { id: 'where-to-go', label: 'Events', icon: <Calendar size={18} /> },
-    { id: 'operators', label: 'Partners', icon: <Users size={18} /> },
-    { id: 'trips', label: 'My Kenya', icon: <User size={18} /> },
+    { id: 'home', label: navCfg.homeLabel || 'Home', icon: <Home size={18} /> },
+    { id: 'destinations', label: navCfg.exploreLabel || 'Explore', icon: <Compass size={18} /> },
+    { id: 'where-to-go', label: navCfg.eventsLabel || 'Events', icon: <Calendar size={18} /> },
+    { id: 'operators', label: navCfg.mobilePartnersLabel || 'Partners', icon: <Users size={18} /> },
+    { id: 'trips', label: navCfg.mobileTripsLabel || 'My Kenya', icon: <User size={18} /> },
   ];
 
   const handleNavigate = (page: string) => {
@@ -41,7 +50,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <>
       {/* Top Navbar Container */}
-      <nav id="navbar" className="fixed top-0 left-0 right-0 z-[100] bg-[#FAFAF8]/90 backdrop-blur-[12px] border-b border-navy/5 px-4 sm:px-6 lg:px-8 h-16 flex items-center shadow-sm">
+      <nav id="navbar" className="fixed top-0 left-0 right-0 z-[100] bg-off-white/90 backdrop-blur-[12px] border-b border-navy/5 px-4 sm:px-6 lg:px-8 h-16 flex items-center shadow-sm">
         <div className="max-w-[1400px] mx-auto w-full flex items-center justify-between gap-4">
           
           {/* Left Zone: Logo and App Name */}
@@ -51,12 +60,12 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={() => handleNavigate('home')}
           >
             <img 
-              src="https://lh3.googleusercontent.com/d/1G9iYeJQ4q67zu7dBwjXm9BTz_boLAzco" 
-              alt="PlacesInKenya Logo" 
+              src={logoSrc} 
+              alt={`${brandName} Logo`} 
               className="h-14 w-14 object-contain -ml-3.5 -mr-4 shrink-0 transition-transform duration-300 group-hover:scale-105" 
             />
             <span className="font-serif text-base sm:text-lg font-bold tracking-tight text-navy leading-none">
-              PlacesInKenya
+              {brandName}
             </span>
           </div>
 
@@ -93,8 +102,8 @@ export const Navbar: React.FC<NavbarProps> = ({
               className="flex items-center gap-1.5 bg-navy hover:bg-safari hover:text-white text-white text-[10px] font-black uppercase tracking-widest px-3 sm:px-5 h-10 rounded-full shadow-md hover:scale-[1.03] transition-all duration-200 whitespace-nowrap active:scale-95 cursor-pointer"
             >
               <Plus size={13} className="text-safari" />
-              <span className="hidden sm:inline">List Your Business</span>
-              <span className="sm:hidden">List</span>
+              <span className="hidden sm:inline">{navCfg.ctaLabel || 'List Your Business'}</span>
+              <span className="sm:hidden">{navCfg.ctaMobileLabel || 'List'}</span>
             </button>
 
             {/* Auth controls for Desktop/Mobile (No Hamburger Drawer) */}
@@ -115,7 +124,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     ) : (
                       <User size={13} className="text-safari" />
                     )}
-                    <span className="hidden md:inline">My Kenya {tripCount > 0 && `(${tripCount})`}</span>
+                    <span className="hidden md:inline">{navCfg.tripsLabel || 'My Kenya'} {tripCount > 0 && `(${tripCount})`}</span>
                   </button>
                   
                   <button
@@ -133,7 +142,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   onClick={onOpenAuth}
                   className="h-10 px-4 sm:px-5 border border-navy/20 text-navy hover:bg-navy hover:text-white rounded-full font-black uppercase tracking-widest text-[10px] transition-all duration-300 active:scale-95 cursor-pointer"
                 >
-                  Sign In
+                  {navCfg.signInLabel || 'Sign In'}
                 </button>
               )}
             </div>
@@ -145,7 +154,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* Mobile Bottom Tab Bar Navigation */}
       <div 
         id="mobile-bottom-tabs" 
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-[120] bg-[#FAFAF8]/95 backdrop-blur-[12px] border-t border-navy/5 h-16 flex items-center justify-around px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_24px_rgba(13,27,42,0.06)]"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-[120] bg-off-white/95 backdrop-blur-[12px] border-t border-navy/5 h-16 flex items-center justify-around px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_24px_rgba(13,27,42,0.06)]"
       >
         {bottomNavItems.map((item) => {
           const isActive = activePage === item.id;

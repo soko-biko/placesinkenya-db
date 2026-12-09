@@ -3,14 +3,23 @@ import { Place, PlaceCategory } from '../types';
 import { CatalogueHeader } from './CatalogueHeader';
 import { FilterPanel } from './FilterPanel';
 import { PlaceCard } from './PlaceCard';
-import { Filter, X, LayoutGrid, List, SlidersHorizontal, Loader2, Search, Map } from 'lucide-react';
+import { X, List, SlidersHorizontal, Loader2, Search, Map } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { DestinationMap } from './DestinationMap';
+import { useSiteSettings } from '../hooks/useFirestore';
+import {
+  resolvePlaceRegion,
+  resolvePlaceTown,
+  getActiveRegionDirectory,
+  normalizeRegionName,
+  KENYA_REGIONS
+} from '../utils/regions';
 
 interface CataloguePageProps {
   initialPlaces: Place[];
   initialSearch?: string;
   initialCategory?: PlaceCategory | 'ALL';
+  initialCity?: string;
   onPlaceClick: (place: Place) => void;
   onSave: (id: string) => void;
   savedItemIds: string[];
@@ -19,14 +28,17 @@ interface CataloguePageProps {
 export const CataloguePage: React.FC<CataloguePageProps> = ({ 
   initialPlaces, 
   initialSearch = '', 
-  initialCategory = 'ALL' ,
+  initialCategory = 'ALL',
+  initialCity = '',
   onPlaceClick,
   onSave,
   savedItemIds
 }) => {
+  const { settings } = useSiteSettings();
   const [searchQuery, setSearchQuery] = useState(initialSearch);
   const [selectedCategory, setSelectedCategory] = useState<PlaceCategory | 'ALL'>(initialCategory);
-  const [selectedCity, setSelectedCity] = useState('');
+  const [selectedRegion, setSelectedRegion] = useState('');
+  const [selectedTown, setSelectedTown] = useState('');
   const [maxPrice, setMaxPrice] = useState<number | null>(null);
   const [minRating, setMinRating] = useState(0);
   const [verifiedOnly, setVerifiedOnly] = useState(false);
@@ -40,53 +52,106 @@ export const CataloguePage: React.FC<CataloguePageProps> = ({
     window.scrollTo({ top: 0, behavior: 'instant' as any });
   }, []);
 
-  // Sync with props if search/category changes from outside
+  // Sync with props if search/category/city changes from outside
   useEffect(() => {
     setSearchQuery(initialSearch);
     setSelectedCategory(initialCategory);
   }, [initialSearch, initialCategory]);
 
-  // Simulate loading
+  useEffect(() => {
+    if (!initialCity) return;
+    const isCanonicalRegion = KENYA_REGIONS.some(
+      r => r.label.toLowerCase() === initialCity.trim().toLowerCase()
+    );
+    if (isCanonicalRegion) {
+      setSelectedRegion(normalizeRegionName(initialCity));
+      setSelectedTown('');
+    } else {
+      setSelectedRegion(normalizeRegionName(initialCity));
+      setSelectedTown(initialCity.trim());
+    }
+  }, [initialCity]);
+
+  // Simulate brief loading transition on filter change
   useEffect(() => {
     setIsLoading(true);
-    const timer = setTimeout(() => setIsLoading(false), 800);
+    const timer = setTimeout(() => setIsLoading(false), 300);
     return () => clearTimeout(timer);
-  }, [searchQuery, selectedCategory, selectedCity, maxPrice, minRating, verifiedOnly]);
+  }, [searchQuery, selectedCategory, selectedRegion, selectedTown, maxPrice, minRating, verifiedOnly]);
 
-  const filteredPlaces = useMemo(() => {
+  // Step 1: Places matching non-geographic filters (used to compute active Regions & Towns)
+  const placesBeforeGeo = useMemo(() => {
     return (initialPlaces || []).filter(p => {
       if (!p) return false;
-      const safeName = (p.name || '').toLowerCase();
+      const safeName = (p.name || (p as any).title || '').toLowerCase();
       const safeLocation = (p.location || '').toLowerCase();
+      const safeRegion = (p.region || '').toLowerCase();
+      const safeTown = (p.town || '').toLowerCase();
       const safeDesc = (p.description || '').toLowerCase();
-      const safeQuery = (searchQuery || '').toLowerCase();
-      
-      const matchesSearch = safeName.includes(safeQuery) || 
+      const safeQuery = (searchQuery || '').toLowerCase().trim();
+
+      const matchesSearch = !safeQuery ||
+        safeName.includes(safeQuery) || 
         safeLocation.includes(safeQuery) ||
+        safeRegion.includes(safeQuery) ||
+        safeTown.includes(safeQuery) ||
         safeDesc.includes(safeQuery);
-      
+
       const safeCat = p.category || 'EXPLORE';
       const matchesCategory = selectedCategory === 'ALL' || safeCat === selectedCategory;
-      const matchesCity = !selectedCity || safeLocation.includes(selectedCity.toLowerCase());
-      
+
       const itemPrice = typeof p.price === 'number' ? p.price : (parseFloat(p.price as any) || 0);
       const priceCap = maxPrice && maxPrice > 0 ? maxPrice * 2 : 0;
       const matchesPrice = !maxPrice || maxPrice === 0 || itemPrice <= priceCap;
       const matchesRating = (p.rating || 0) >= minRating;
       const matchesVerified = !verifiedOnly || Boolean(p.isVerified);
-      
-      return matchesSearch && matchesCategory && matchesCity && matchesPrice && matchesRating && matchesVerified;
+
+      return matchesSearch && matchesCategory && matchesPrice && matchesRating && matchesVerified;
     });
-  }, [initialPlaces, searchQuery, selectedCategory, selectedCity, maxPrice, minRating, verifiedOnly]);
+  }, [initialPlaces, searchQuery, selectedCategory, maxPrice, minRating, verifiedOnly]);
+
+  const regionDirectory = useMemo(() => {
+    return getActiveRegionDirectory(placesBeforeGeo);
+  }, [placesBeforeGeo]);
+
+  // Step 2: Apply Region and Town filtering
+  const filteredPlaces = useMemo(() => {
+    return placesBeforeGeo.filter(p => {
+      if (selectedRegion) {
+        const placeRegion = resolvePlaceRegion(p).toLowerCase();
+        const explicitRegion = (p.region || '').trim().toLowerCase();
+        const targetRegion = selectedRegion.trim().toLowerCase();
+        if (placeRegion !== targetRegion && explicitRegion !== targetRegion) {
+          return false;
+        }
+      }
+
+      if (selectedTown) {
+        const placeTown = resolvePlaceTown(p).toLowerCase();
+        const explicitTown = (p.town || '').trim().toLowerCase();
+        const safeLocation = (p.location || '').toLowerCase();
+        const targetTown = selectedTown.trim().toLowerCase();
+        if (
+          placeTown !== targetTown &&
+          explicitTown !== targetTown &&
+          !safeLocation.includes(targetTown)
+        ) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+  }, [placesBeforeGeo, selectedRegion, selectedTown]);
 
   const displayedPlaces = filteredPlaces.slice(0, visibleCount);
 
   const handleLoadMore = () => {
     setIsLoading(true);
     setTimeout(() => {
-        setVisibleCount(prev => prev + 12);
-        setIsLoading(false);
-    }, 600);
+      setVisibleCount(prev => prev + 12);
+      setIsLoading(false);
+    }, 300);
   };
 
   const activeFilters = useMemo(() => {
@@ -102,38 +167,26 @@ export const CataloguePage: React.FC<CataloguePageProps> = ({
         .join(' ');
       filters.push({ id: 'cat', label: catLabel, onRemove: () => setSelectedCategory('ALL') });
     }
-    if (selectedCity) filters.push({ id: 'city', label: selectedCity, onRemove: () => setSelectedCity('') });
+    if (selectedRegion) {
+      filters.push({
+        id: 'region',
+        label: `Region: ${selectedRegion}`,
+        onRemove: () => {
+          setSelectedRegion('');
+          setSelectedTown('');
+        }
+      });
+    }
+    if (selectedTown) {
+      filters.push({ id: 'town', label: `Town: ${selectedTown}`, onRemove: () => setSelectedTown('') });
+    }
     if (minRating > 0) filters.push({ id: 'rate', label: `${minRating}+ Stars`, onRemove: () => setMinRating(0) });
     if (maxPrice && maxPrice > 0) filters.push({ id: 'price', label: `Up to Ksh ${(maxPrice * 2).toLocaleString()}`, onRemove: () => setMaxPrice(null) });
     if (verifiedOnly) filters.push({ id: 'verified', label: 'Verified Only', onRemove: () => setVerifiedOnly(false) });
     return filters;
-  }, [searchQuery, selectedCategory, selectedCity, minRating, maxPrice, verifiedOnly]);
-
-  const gridCols = useMemo(() => {
-    const count = filteredPlaces.length;
-    if (count > 500) return 5;
-    if (count > 350) return 4;
-    if (count > 200) return 3;
-    if (count > 50) return 2;
-    return 1;
-  }, [filteredPlaces.length]);
+  }, [searchQuery, selectedCategory, selectedRegion, selectedTown, minRating, maxPrice, verifiedOnly]);
 
   const isLargeSet = filteredPlaces.length > 500;
-
-  const gridClass = useMemo(() => {
-    switch (gridCols) {
-      case 5:
-        return 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3';
-      case 4:
-        return 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5';
-      case 3:
-        return 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4';
-      case 2:
-        return 'grid grid-cols-1 md:grid-cols-2 gap-4';
-      default:
-        return 'flex flex-col';
-    }
-  }, [gridCols]);
 
   return (
     <div className="min-h-screen bg-off-white flex flex-col">
@@ -147,14 +200,17 @@ export const CataloguePage: React.FC<CataloguePageProps> = ({
       }`}>
         <div className={`flex flex-col ${!isLargeSet ? 'lg:flex-row' : ''} gap-6 xl:gap-8`}>
 
-          {/* Desktop Sidebar (Sticky) - Hidden if > 500 items (Landscape Filter used instead) */}
+          {/* Desktop Sidebar (Sticky) */}
           {!isLargeSet && (
             <aside className="hidden lg:block w-72 shrink-0 sticky top-32 h-fit">
               <FilterPanel 
                 selectedCategory={selectedCategory}
                 onCategoryChange={setSelectedCategory}
-                selectedCity={selectedCity}
-                onCityChange={setSelectedCity}
+                selectedRegion={selectedRegion}
+                onRegionChange={setSelectedRegion}
+                selectedTown={selectedTown}
+                onTownChange={setSelectedTown}
+                regionDirectory={regionDirectory}
                 maxPrice={maxPrice}
                 onPriceChange={setMaxPrice}
                 minRating={minRating}
@@ -173,8 +229,11 @@ export const CataloguePage: React.FC<CataloguePageProps> = ({
                 <FilterPanel 
                   selectedCategory={selectedCategory}
                   onCategoryChange={setSelectedCategory}
-                  selectedCity={selectedCity}
-                  onCityChange={setSelectedCity}
+                  selectedRegion={selectedRegion}
+                  onRegionChange={setSelectedRegion}
+                  selectedTown={selectedTown}
+                  onTownChange={setSelectedTown}
+                  regionDirectory={regionDirectory}
                   maxPrice={maxPrice}
                   onPriceChange={setMaxPrice}
                   minRating={minRating}
@@ -231,12 +290,12 @@ export const CataloguePage: React.FC<CataloguePageProps> = ({
                     {isMapView ? (
                       <>
                         <List size={14} className="text-safari shrink-0" />
-                        <span className="whitespace-nowrap">Show List View</span>
+                        <span className="whitespace-nowrap">{settings.exploreShowListButton || 'Show List View'}</span>
                       </>
                     ) : (
                       <>
                         <Map size={14} className="shrink-0" />
-                        <span className="whitespace-nowrap">Show Map</span>
+                        <span className="whitespace-nowrap">{settings.exploreShowMapButton || 'Show Map'}</span>
                       </>
                     )}
                   </button>
@@ -257,7 +316,7 @@ export const CataloguePage: React.FC<CataloguePageProps> = ({
                     <button 
                       key={filter.id}
                       onClick={filter.onRemove}
-                      className="px-3.5 h-8 bg-navy/5 hover:bg-navy/10 rounded-full flex items-center gap-2 text-[12px] font-medium text-navy transition-all"
+                      className="px-3.5 h-8 bg-navy/5 hover:bg-navy/10 rounded-full flex items-center gap-2 text-[12px] font-medium text-navy transition-all cursor-pointer"
                     >
                       {filter.label} <X size={12} className="text-safari" />
                     </button>
@@ -266,7 +325,8 @@ export const CataloguePage: React.FC<CataloguePageProps> = ({
                     onClick={() => {
                         setSearchQuery('');
                         setSelectedCategory('ALL');
-                        setSelectedCity('');
+                        setSelectedRegion('');
+                        setSelectedTown('');
                         setMinRating(0);
                         setMaxPrice(null);
                         setVerifiedOnly(false);
@@ -284,6 +344,12 @@ export const CataloguePage: React.FC<CataloguePageProps> = ({
               <div className="w-full h-[72vh] sm:h-[80vh] min-h-[550px] rounded-3xl overflow-hidden shadow-lux border border-navy/5 relative bg-navy/5">
                 <DestinationMap 
                   places={filteredPlaces}
+                  allPlaces={placesBeforeGeo}
+                  selectedRegion={selectedRegion}
+                  onRegionChange={setSelectedRegion}
+                  selectedTown={selectedTown}
+                  onTownChange={setSelectedTown}
+                  regionDirectory={regionDirectory}
                   onPlaceClick={onPlaceClick}
                 />
               </div>
@@ -359,7 +425,11 @@ export const CataloguePage: React.FC<CataloguePageProps> = ({
                         onClick={() => {
                             setSearchQuery('');
                             setSelectedCategory('ALL');
-                            setSelectedCity('');
+                            setSelectedRegion('');
+                            setSelectedTown('');
+                            setMinRating(0);
+                            setMaxPrice(null);
+                            setVerifiedOnly(false);
                         }}
                         className="h-10 px-6 bg-navy text-white rounded-full font-black uppercase tracking-widest text-[10px] hover:bg-safari transition-all cursor-pointer"
                     >
@@ -403,8 +473,11 @@ export const CataloguePage: React.FC<CataloguePageProps> = ({
               <FilterPanel 
                 selectedCategory={selectedCategory}
                 onCategoryChange={setSelectedCategory}
-                selectedCity={selectedCity}
-                onCityChange={setSelectedCity}
+                selectedRegion={selectedRegion}
+                onRegionChange={setSelectedRegion}
+                selectedTown={selectedTown}
+                onTownChange={setSelectedTown}
+                regionDirectory={regionDirectory}
                 maxPrice={maxPrice}
                 onPriceChange={setMaxPrice}
                 minRating={minRating}

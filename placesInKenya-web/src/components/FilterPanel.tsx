@@ -1,12 +1,16 @@
 import React from 'react';
 import { PlaceCategory } from '../types';
-import { Check, Filter, Calendar, X } from 'lucide-react';
+import { ActiveRegionStat } from '../utils/regions';
+import { Check, Filter, Calendar, X, MapPin } from 'lucide-react';
 
 interface FilterPanelProps {
   selectedCategory: PlaceCategory | 'ALL';
   onCategoryChange: (cat: PlaceCategory | 'ALL') => void;
-  selectedCity: string;
-  onCityChange: (city: string) => void;
+  selectedRegion: string;
+  onRegionChange: (region: string) => void;
+  selectedTown: string;
+  onTownChange: (town: string) => void;
+  regionDirectory: ActiveRegionStat[];
   maxPrice: number | null;
   onPriceChange: (price: number | null) => void;
   minRating: number;
@@ -19,8 +23,11 @@ interface FilterPanelProps {
 export const FilterPanel: React.FC<FilterPanelProps> = ({
   selectedCategory,
   onCategoryChange,
-  selectedCity,
-  onCityChange,
+  selectedRegion,
+  onRegionChange,
+  selectedTown,
+  onTownChange,
+  regionDirectory,
   maxPrice,
   onPriceChange,
   minRating,
@@ -29,7 +36,10 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
   onVerifiedToggle,
   landscape = false,
 }) => {
-  const cities = ['Nairobi', 'Mombasa', 'Kisumu', 'Eldoret', 'Nakuru', 'Diani', 'Watamu'];
+  const activeRegionEntry = regionDirectory.find(
+    r => r.region.toLowerCase() === selectedRegion.toLowerCase()
+  );
+  const activeTowns = activeRegionEntry?.towns || [];
 
   const formatCategoryName = (cat: string) => {
     if (cat === 'ALL') return 'All Collections';
@@ -67,17 +77,35 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
           </div>
         </div>
 
-        {/* Geographic Hub / Region */}
+        {/* Geographic Hub / Region & Town */}
         <div className="flex items-center gap-2">
           <span className="text-[12px] font-bold text-navy/50 shrink-0">Region:</span>
           <select
-            value={selectedCity}
-            onChange={(e) => onCityChange(e.target.value)}
+            value={selectedRegion}
+            onChange={(e) => {
+              onRegionChange(e.target.value);
+              onTownChange('');
+            }}
             className="h-9 bg-navy/5 border border-navy/10 rounded-xl px-3 text-[12px] font-semibold text-navy outline-none cursor-pointer"
           >
             <option value="">All Regions</option>
-            {cities.map(c => <option key={c} value={c}>{c}</option>)}
+            {regionDirectory.map(r => (
+              <option key={r.region} value={r.region}>{r.region} ({r.count})</option>
+            ))}
           </select>
+
+          {selectedRegion && activeTowns.length > 0 && (
+            <select
+              value={selectedTown}
+              onChange={(e) => onTownChange(e.target.value)}
+              className="h-9 bg-safari/10 border border-safari/30 rounded-xl px-3 text-[12px] font-semibold text-navy outline-none cursor-pointer"
+            >
+              <option value="">All Towns in {selectedRegion}</option>
+              {activeTowns.map(t => (
+                <option key={t.town} value={t.town}>{t.town} ({t.count})</option>
+              ))}
+            </select>
+          )}
         </div>
 
         {/* Max Price */}
@@ -127,7 +155,7 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
         <div className="flex flex-wrap gap-1.5">
            <button 
              onClick={() => onCategoryChange('ALL')}
-             className={`px-3 py-1.5 rounded-xl text-[12px] font-semibold transition-all ${selectedCategory === 'ALL' ? 'bg-navy text-white shadow-md' : 'bg-navy/5 text-navy/60 hover:bg-navy/10'}`}
+             className={`px-3 py-1.5 rounded-xl text-[12px] font-semibold transition-all cursor-pointer ${selectedCategory === 'ALL' ? 'bg-navy text-white shadow-md' : 'bg-navy/5 text-navy/60 hover:bg-navy/10'}`}
            >
              All Collections
            </button>
@@ -135,7 +163,7 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
              <button 
                key={cat}
                onClick={() => onCategoryChange(cat)}
-               className={`px-3 py-1.5 rounded-xl text-[12px] font-semibold transition-all ${selectedCategory === cat ? 'bg-navy text-white shadow-md' : 'bg-navy/5 text-navy/60 hover:bg-navy/10'}`}
+               className={`px-3 py-1.5 rounded-xl text-[12px] font-semibold transition-all cursor-pointer ${selectedCategory === cat ? 'bg-navy text-white shadow-md' : 'bg-navy/5 text-navy/60 hover:bg-navy/10'}`}
              >
                {formatCategoryName(cat)}
              </button>
@@ -143,21 +171,111 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
         </div>
       </div>
 
-      {/* Region Section */}
-      <div className="space-y-2">
-        <h4 className="text-[12px] font-bold text-navy/50">Geographic Hub</h4>
-        <div className="grid grid-cols-2 gap-1.5">
-           {cities.map(city => (
-             <button 
-               key={city}
-               onClick={() => onCityChange(selectedCity === city ? '' : city)}
-               className={`flex items-center justify-between px-3 h-9 rounded-xl text-[12px] font-semibold transition-all border ${selectedCity === city ? 'bg-safari/10 border-safari text-navy' : 'bg-white border-navy/5 text-navy/60 hover:border-navy/10'}`}
-             >
-               {city}
-               {selectedCity === city && <Check size={14} className="text-safari" />}
-             </button>
-           ))}
+      {/* Geographic Hub: Region -> Active Towns */}
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between">
+          <h4 className="text-[12px] font-bold text-navy/50 flex items-center gap-1.5">
+            <MapPin size={13} className="text-safari" /> Geographic Hub
+          </h4>
+          {(selectedRegion || selectedTown) && (
+            <button
+              type="button"
+              onClick={() => {
+                onRegionChange('');
+                onTownChange('');
+              }}
+              className="text-[11px] font-bold text-safari hover:text-navy transition-colors cursor-pointer"
+            >
+              All Regions
+            </button>
+          )}
         </div>
+
+        <div className="grid grid-cols-2 gap-1.5">
+           {regionDirectory.map(({ region, count }) => {
+             const isSelected = selectedRegion.toLowerCase() === region.toLowerCase();
+             return (
+               <button 
+                 key={region}
+                 onClick={() => {
+                   if (isSelected) {
+                     onRegionChange('');
+                     onTownChange('');
+                   } else {
+                     onRegionChange(region);
+                     onTownChange('');
+                   }
+                 }}
+                 className={`flex items-center justify-between gap-1.5 px-2.5 h-9 rounded-xl text-[12px] font-semibold transition-all border cursor-pointer ${
+                   isSelected
+                     ? 'bg-safari/10 border-safari text-navy shadow-xs'
+                     : 'bg-white border-navy/5 text-navy/70 hover:border-navy/15'
+                 }`}
+               >
+                 <span className="truncate">{region}</span>
+                 <span className="flex items-center gap-1 shrink-0">
+                   <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${isSelected ? 'bg-safari text-white' : 'bg-navy/5 text-navy/50'}`}>
+                     {count}
+                   </span>
+                   {isSelected && <Check size={12} className="text-safari" />}
+                 </span>
+               </button>
+             );
+           })}
+        </div>
+
+        {/* Active Towns in Selected Region */}
+        {selectedRegion && activeTowns.length > 0 && (
+          <div className="p-3 bg-white rounded-2xl border border-safari/25 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-wider text-safari">
+                Active Towns in {selectedRegion}
+              </span>
+              {selectedTown && (
+                <button
+                  type="button"
+                  onClick={() => onTownChange('')}
+                  className="text-[10px] font-bold text-navy/50 hover:text-navy cursor-pointer"
+                >
+                  All Towns
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => onTownChange('')}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer ${
+                  !selectedTown
+                    ? 'bg-navy text-white border-navy'
+                    : 'bg-navy/5 text-navy/60 border-transparent hover:bg-navy/10'
+                }`}
+              >
+                All ({activeRegionEntry?.count || 0})
+              </button>
+              {activeTowns.map(({ town, count }) => {
+                const isTownSelected = selectedTown.toLowerCase() === town.toLowerCase();
+                return (
+                  <button
+                    key={town}
+                    type="button"
+                    onClick={() => onTownChange(isTownSelected ? '' : town)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer flex items-center gap-1 ${
+                      isTownSelected
+                        ? 'bg-safari text-white border-safari shadow-xs'
+                        : 'bg-navy/5 text-navy/70 border-transparent hover:bg-navy/10'
+                    }`}
+                  >
+                    <span>{town}</span>
+                    <span className={`text-[9px] font-bold ${isTownSelected ? 'text-white/80' : 'text-navy/40'}`}>
+                      ({count})
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Price Spectrum Input */}
@@ -279,4 +397,3 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
     </div>
   );
 };
-

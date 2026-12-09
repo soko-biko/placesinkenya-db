@@ -8,6 +8,8 @@
         "name": { "type": "string", "description": "Name of the place." },
         "description": { "type": "string", "description": "Detailed description." },
         "location": { "type": "string", "description": "Geographical location string." },
+        "region": { "type": "string", "description": "Kenyan geographical region." },
+        "town": { "type": "string", "description": "Town or area business is in." },
         "category": { "type": "string", "description": "Primary category." },
         "imageUrl": { "type": "string", "format": "uri", "description": "Main showcase image." },
         "price": { "type": "number", "description": "Starting or estimate price in KES." },
@@ -15,10 +17,45 @@
         "ownerId": { "type": "string", "description": "UID of the user who owns this listing." },
         "isTrending": { "type": "boolean", "description": "Whether the place is currently trending." },
         "isVerified": { "type": "boolean", "description": "Whether the place has been verified by admins." },
+        "featured": { "type": "boolean", "description": "Whether the place is featured." },
+        "bookingLink": { "type": "string", "description": "Direct reservation or booking link." },
+        "reviewsCount": { "type": "number" },
+        "numRatings": { "type": "number" },
         "tags": { "type": "array", "items": { "type": "string" }, "description": "Searchable tags." },
         "status": { "type": "string", "enum": ["PUBLISHED", "DRAFT", "ARCHIVED"], "description": "Publishing status." }
       },
       "required": ["name", "category", "ownerId"]
+    },
+    "Provider": {
+      "title": "Provider",
+      "description": "Verified tour operator, safari agency, or individual guide in the canonical public providers directory.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "type": { "type": "string" },
+        "title": { "type": "string" },
+        "bio": { "type": "string" },
+        "basePrice": { "type": "number" },
+        "rating": { "type": "number" },
+        "reviewsCount": { "type": "number" },
+        "totalRatings": { "type": "number" },
+        "tripsCompleted": { "type": "number" },
+        "location": { "type": "string" },
+        "region": { "type": "string" },
+        "town": { "type": "string" },
+        "specialties": { "type": "array", "items": { "type": "string" } },
+        "languages": { "type": "array", "items": { "type": "string" } },
+        "imageUrl": { "type": "string" },
+        "isVerified": { "type": "boolean" },
+        "verified": { "type": "boolean" },
+        "featured": { "type": "boolean" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "whatsapp": { "type": "string" },
+        "websiteUrl": { "type": "string" },
+        "bookingLink": { "type": "string" }
+      },
+      "required": ["name", "type", "basePrice", "rating"]
     },
     "Event": {
       "title": "Event",
@@ -29,9 +66,17 @@
         "description": { "type": "string" },
         "location": { "type": "string" },
         "date": { "type": "string" },
+        "time": { "type": "string" },
         "price": { "type": "number" },
         "imageUrl": { "type": "string" },
         "category": { "type": "string" },
+        "providerId": { "type": "string" },
+        "providerName": { "type": "string" },
+        "totalCapacity": { "type": "number" },
+        "bookedCapacity": { "type": "number" },
+        "registrations": { "type": "number" },
+        "interestedCount": { "type": "number" },
+        "mapsLink": { "type": "string" },
         "bookingLink": { "type": "string" },
         "bookingPlatforms": {
           "type": "array",
@@ -43,6 +88,9 @@
             }
           }
         },
+        "gallery": { "type": "array", "items": { "type": "string" } },
+        "organizer": { "type": "object" },
+        "featured": { "type": "boolean" },
         "status": { "type": "string", "enum": ["PUBLISHED", "DRAFT", "ARCHIVED"] }
       },
       "required": ["title", "date"]
@@ -90,6 +138,74 @@
         "timestamp": { "type": "string" }
       },
       "required": ["action", "adminUid"]
+    },
+    "SiteConfig": {
+      "title": "SiteConfig",
+      "description": "Complete Website CMS settings controlling navigation, hero, section headings, sub-pages, footer, contact details, images, and CSS brand colors.",
+      "type": "object",
+      "properties": {
+        "siteName": { "type": "string" },
+        "siteTagline": { "type": "string" },
+        "logoUrl": { "type": "string" },
+        "contactEmail": { "type": "string" },
+        "contactPhone": { "type": "string" },
+        "whatsappNumber": { "type": "string" },
+        "contactLocation": { "type": "string" },
+        "heroTitle": { "type": "string" },
+        "heroTitleHighlight": { "type": "string" },
+        "heroTitleSuffix": { "type": "string" },
+        "heroSubtitle": { "type": "string" },
+        "heroBgImage": { "type": "string" },
+        "heroSearchPlaceholder": { "type": "string" },
+        "heroButtonText": { "type": "string" },
+        "trendingBadge": { "type": "string" },
+        "trendingTitle": { "type": "string" },
+        "trendingSubtitle": { "type": "string" },
+        "trendingCtaText": { "type": "string" },
+        "eventsBadge": { "type": "string" },
+        "eventsTitle": { "type": "string" },
+        "eventsSubtitle": { "type": "string" },
+        "eventsCtaText": { "type": "string" },
+        "eventsCardButtonText": { "type": "string" },
+        "eventsBgImage": { "type": "string" },
+        "operatorsBadge": { "type": "string" },
+        "operatorsTitle": { "type": "string" },
+        "operatorsSubtitle": { "type": "string" },
+        "operatorsCtaText": { "type": "string" },
+        "statsItems": { "type": "array" },
+        "partnerBadge": { "type": "string" },
+        "partnerTitle": { "type": "string" },
+        "partnerSubtitle": { "type": "string" },
+        "partnerButtonText": { "type": "string" },
+        "partnerBgImage": { "type": "string" },
+        "exploreTitle": { "type": "string" },
+        "exploreSubtitle": { "type": "string" },
+        "exploreSearchPlaceholder": { "type": "string" },
+        "exploreShowMapButton": { "type": "string" },
+        "exploreShowListButton": { "type": "string" },
+        "eventsPageTitle": { "type": "string" },
+        "eventsPageSubtitle": { "type": "string" },
+        "eventsCalendarShowLabel": { "type": "string" },
+        "eventsCalendarHideLabel": { "type": "string" },
+        "operatorsPageTitle": { "type": "string" },
+        "operatorsPageSubtitle": { "type": "string" },
+        "operatorsSearchPlaceholder": { "type": "string" },
+        "tripsBadge": { "type": "string" },
+        "tripsTitle": { "type": "string" },
+        "tripsSubtitle": { "type": "string" },
+        "tripsSignInButton": { "type": "string" },
+        "partnerPathTitle": { "type": "string" },
+        "partnerPathSubtitle": { "type": "string" },
+        "partnerEventCalloutTitle": { "type": "string" },
+        "partnerEventCalloutSubtitle": { "type": "string" },
+        "partnerEventCalloutButton": { "type": "string" },
+        "navigation": { "type": "object" },
+        "footer": { "type": "object" },
+        "colors": { "type": "object" },
+        "socialLinks": { "type": "object" },
+        "hiddenMockIds": { "type": "object" },
+        "updatedAt": { "type": "string" }
+      }
     }
   },
   "firestore": {
@@ -100,6 +216,10 @@
     "/events/{eventId}": {
       "schema": "Event",
       "description": "Collection of upcoming events."
+    },
+    "/providers/{providerId}": {
+      "schema": "Provider",
+      "description": "Canonical collection of tour operators and guides displayed on the public site."
     },
     "/categories/{categoryId}": {
       "schema": "Category",
@@ -120,13 +240,14 @@
       "description": "Partner registration applications."
     },
     "/operators/{id}": {
-      "description": "Tour operator companies."
+      "description": "Legacy tour operator entities."
     },
     "/guides/{id}": {
-      "description": "Individual tour guides."
+      "description": "Legacy individual tour guides."
     },
     "/site_config/main": {
-      "description": "Global website configuration singleton."
+      "schema": "SiteConfig",
+      "description": "Global website CMS configuration singleton."
     }
   }
 }

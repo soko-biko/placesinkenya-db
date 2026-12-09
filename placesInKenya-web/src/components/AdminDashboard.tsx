@@ -62,6 +62,8 @@ export const AdminDashboard: React.FC = () => {
     category: PlaceCategory.RESTAURANT,
     description: '',
     price: 1500,
+    region: 'Nairobi',
+    town: 'Nairobi',
     location: 'Nairobi',
     imageUrl: '',
     rating: 4.8,
@@ -291,7 +293,9 @@ export const AdminDashboard: React.FC = () => {
         category: placeForm.category || PlaceCategory.RESTAURANT,
         description: placeForm.description || '',
         price: Number(placeForm.price) || 0,
-        location: placeForm.location || 'Nairobi',
+        region: placeForm.region || '',
+        town: placeForm.town || '',
+        location: placeForm.location || [placeForm.town, placeForm.region].filter(Boolean).join(', ') || 'Nairobi',
         imageUrl: placeForm.imageUrl || 'https://images.unsplash.com/photo-1544025162-d76694265947',
         rating: Number(placeForm.rating) || 4.8,
         isTrending: Boolean(placeForm.isTrending),
@@ -1942,8 +1946,18 @@ export const AdminDashboard: React.FC = () => {
                         </select>
                       </div>
                       <div>
-                        <label className="text-[10px] uppercase font-black tracking-widest text-white/40 block mb-1">Location</label>
+                        <label className="text-[10px] uppercase font-black tracking-widest text-white/40 block mb-1">Display Location</label>
                         <input required type="text" value={placeForm.location} onChange={e => setPlaceForm(p => ({ ...p, location: e.target.value }))} placeholder="e.g. Westlands, Nairobi" className="w-full h-11 bg-white/5 border border-white/10 rounded-xl px-4 outline-none focus:border-safari text-white" />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="text-[10px] uppercase font-black tracking-widest text-white/40 block mb-1">Region</label>
+                        <input type="text" value={placeForm.region || ''} onChange={e => setPlaceForm(p => ({ ...p, region: e.target.value }))} placeholder="e.g. Nairobi, Coastline" className="w-full h-11 bg-white/5 border border-white/10 rounded-xl px-4 outline-none focus:border-safari text-white" />
+                      </div>
+                      <div>
+                        <label className="text-[10px] uppercase font-black tracking-widest text-white/40 block mb-1">Town Business Is In</label>
+                        <input type="text" value={placeForm.town || ''} onChange={e => setPlaceForm(p => ({ ...p, town: e.target.value }))} placeholder="e.g. Westlands, Diani" className="w-full h-11 bg-white/5 border border-white/10 rounded-xl px-4 outline-none focus:border-safari text-white" />
                       </div>
                     </div>
                     <div className="grid grid-cols-2 gap-4">
@@ -2177,6 +2191,29 @@ export const AdminDashboard: React.FC = () => {
                       onChange={e => setEditingItem(prev => prev ? ({ ...prev, data: { ...prev.data, name: e.target.value, title: e.target.value } }) : null)} 
                       className="w-full h-11 bg-white/5 border border-white/10 rounded-xl px-4 outline-none focus:border-safari text-white" 
                     />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-[10px] uppercase font-black tracking-widest text-white/40 block mb-1">Region</label>
+                      <input 
+                        type="text" 
+                        value={editingItem.data.region || ''} 
+                        onChange={e => setEditingItem(prev => prev ? ({ ...prev, data: { ...prev.data, region: e.target.value } }) : null)} 
+                        placeholder="e.g. Nairobi, Coastline"
+                        className="w-full h-11 bg-white/5 border border-white/10 rounded-xl px-4 outline-none focus:border-safari text-white" 
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] uppercase font-black tracking-widest text-white/40 block mb-1">Town</label>
+                      <input 
+                        type="text" 
+                        value={editingItem.data.town || ''} 
+                        onChange={e => setEditingItem(prev => prev ? ({ ...prev, data: { ...prev.data, town: e.target.value } }) : null)} 
+                        placeholder="e.g. Westlands, Diani"
+                        className="w-full h-11 bg-white/5 border border-white/10 rounded-xl px-4 outline-none focus:border-safari text-white" 
+                      />
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">

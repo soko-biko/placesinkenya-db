@@ -25,6 +25,8 @@ export interface Place {
   category: PlaceCategory;
   description: string;
   location: string;
+  region?: string;
+  town?: string;
   rating: number;
   imageUrl: string;
   isTrending: boolean;
@@ -35,6 +37,7 @@ export interface Place {
   reviewsCount?: number;
   numRatings?: number;
   bookingLink?: string;
+  status?: 'PUBLISHED' | 'DRAFT' | 'ARCHIVED';
 }
 
 export interface BookingPlatformLink {
@@ -67,6 +70,7 @@ export interface Event {
   interestedCount?: number;
   bookingLink?: string;
   bookingPlatforms?: BookingPlatformLink[];
+  status?: 'PUBLISHED' | 'DRAFT' | 'ARCHIVED';
 }
 
 export interface TourOperator {
@@ -80,9 +84,12 @@ export interface TourOperator {
   reviewsCount?: number;
   specialties?: string[];
   location?: string;
+  region?: string;
+  town?: string;
   languages?: string[];
   imageUrl?: string;
   isVerified?: boolean;
+  verified?: boolean;
   tripsCompleted?: number;
   title?: string; // e.g. "Licensed Safari Guide"
   phone?: string;
@@ -159,6 +166,8 @@ export interface Registration {
     websiteUrl?: string;
     bookingLink?: string;
     location?: string;
+    region?: string;
+    town?: string;
     latitude?: number;
     longitude?: number;
   };
@@ -201,21 +210,130 @@ export interface PendingProvider {
   };
 }
 
+export interface SiteStatItem {
+  value: number;
+  suffix: string;
+  label: string;
+}
+
+export interface SiteNavigationSettings {
+  homeLabel: string;
+  exploreLabel: string;
+  eventsLabel: string;
+  operatorsLabel: string;
+  mobilePartnersLabel: string;
+  mobileTripsLabel: string;
+  ctaLabel: string;
+  ctaMobileLabel: string;
+  tripsLabel: string;
+  signInLabel: string;
+}
+
+export interface SiteFooterSettings {
+  description: string;
+  categoriesTitle: string;
+  supportTitle: string;
+  supportLinks: {
+    allDestinations: string;
+    upcomingEvents: string;
+    tripPlanner: string;
+    searchOperators: string;
+  };
+  newsletterTitle: string;
+  newsletterSubtitle: string;
+  newsletterPlaceholder: string;
+  newsletterButton: string;
+  newsletterSuccessMessage: string;
+  copyrightText: string;
+  privacyLabel: string;
+  privacyUrl: string;
+  termsLabel: string;
+  termsUrl: string;
+}
+
+export interface SiteBrandColors {
+  primary: string;
+  secondary: string;
+  cream: string;
+  background: string;
+  text: string;
+}
+
+export interface SiteSocialLinks {
+  facebook?: string;
+  instagram?: string;
+  twitter?: string;
+  linkedin?: string;
+  whatsapp?: string;
+}
+
 export interface SiteSettings {
+  siteName: string;
+  siteTagline: string;
+  logoUrl?: string;
+  contactEmail: string;
+  contactPhone: string;
+  whatsappNumber?: string;
+  contactLocation?: string;
   heroTitle: string;
   heroTitleHighlight: string;
+  heroTitleSuffix?: string;
   heroSubtitle: string;
   heroBgImage: string;
   heroSearchPlaceholder: string;
+  heroButtonText?: string;
+  trendingBadge?: string;
+  trendingTitle?: string;
+  trendingSubtitle?: string;
+  trendingCtaText?: string;
+  eventsBadge?: string;
   eventsTitle: string;
   eventsSubtitle: string;
+  eventsCtaText?: string;
+  eventsCardButtonText?: string;
   eventsBgImage: string;
+  operatorsBadge?: string;
+  operatorsTitle?: string;
+  operatorsSubtitle?: string;
+  operatorsCtaText?: string;
+  statsItems?: SiteStatItem[];
+  partnerBadge?: string;
   partnerTitle: string;
   partnerSubtitle: string;
+  partnerButtonText?: string;
   partnerBgImage: string;
-  siteName: string;
-  siteTagline: string;
-  contactEmail: string;
-  contactPhone: string;
+  exploreTitle?: string;
+  exploreSubtitle?: string;
+  exploreSearchPlaceholder?: string;
+  exploreShowMapButton?: string;
+  exploreShowListButton?: string;
+  eventsPageTitle?: string;
+  eventsPageSubtitle?: string;
+  eventsCalendarShowLabel?: string;
+  eventsCalendarHideLabel?: string;
+  operatorsPageTitle?: string;
+  operatorsPageSubtitle?: string;
+  operatorsSearchPlaceholder?: string;
+  tripsBadge?: string;
+  tripsTitle?: string;
+  tripsSubtitle?: string;
+  tripsSignInButton?: string;
+  partnerPathTitle?: string;
+  partnerPathSubtitle?: string;
+  partnerEventCalloutTitle?: string;
+  partnerEventCalloutSubtitle?: string;
+  partnerEventCalloutButton?: string;
+  navigation?: SiteNavigationSettings;
+  footer?: SiteFooterSettings;
+  colors?: SiteBrandColors;
+  socialLinks?: SiteSocialLinks;
+  aboutText?: string;
+  footerText?: string;
+  hiddenMockIds?: {
+    places?: string[];
+    events?: string[];
+    providers?: string[];
+  };
+  updatedAt?: string;
 }
 

@@ -3,12 +3,14 @@ import { TourOperator, OperatorType } from '../types';
 import { Search } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { OperatorDetailModal } from './OperatorDetailModal';
+import { useSiteSettings } from '../hooks/useFirestore';
 
 interface OperatorsListProps {
   operators: TourOperator[];
 }
 
 export const OperatorsList: React.FC<OperatorsListProps> = ({ operators }) => {
+  const { settings } = useSiteSettings();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSpecialty, setSelectedSpecialty] = useState('ALL');
   const [selectedLocation, setSelectedLocation] = useState('ALL');
@@ -76,6 +78,16 @@ export const OperatorsList: React.FC<OperatorsListProps> = ({ operators }) => {
 
   return (
     <div className="space-y-6 select-none">
+      {(settings.operatorsPageTitle || settings.operatorsPageSubtitle) && (
+        <div className="space-y-1">
+          {settings.operatorsPageTitle && (
+            <h1 className="text-2xl sm:text-3xl font-serif font-bold text-navy">{settings.operatorsPageTitle}</h1>
+          )}
+          {settings.operatorsPageSubtitle && (
+            <p className="text-xs sm:text-sm text-navy/60">{settings.operatorsPageSubtitle}</p>
+          )}
+        </div>
+      )}
       {/* Search & Filter Header */}
       <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-[0_2px_12px_rgba(0,0,0,0.06)] border border-navy/5 space-y-4">
         <div className="flex flex-col md:flex-row items-stretch md:items-center gap-4 justify-between">
@@ -87,7 +99,7 @@ export const OperatorsList: React.FC<OperatorsListProps> = ({ operators }) => {
                 type="text" 
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search operators or guides..."
+                placeholder={settings.operatorsSearchPlaceholder || "Search operators or guides..."}
                 className="w-full h-10 bg-navy/5 hover:bg-navy/10 focus:bg-white focus:ring-1 focus:ring-safari rounded-xl pl-10 pr-4 text-xs text-navy outline-none transition-all placeholder:text-navy/20"
               />
            </div>

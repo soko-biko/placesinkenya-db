@@ -100,12 +100,90 @@ export const auditLogService = {
     try {
       const q = query(collection(db, 'audit_logs'), orderBy('timestamp', 'desc'));
       const snapshot = await getDocs(q);
-      return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as AuditLog));
+      return snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as AuditLog));
     } catch (err) {
       return [];
     }
   }
 };
+
+function sanitizeForFirestore<T extends Record<string, any>>(data: T): Record<string, any> {
+  const clean: Record<string, any> = {};
+  Object.entries(data).forEach(([key, value]) => {
+    if (key.startsWith('_')) return; // Strip internal UI metadata like _source, _legacyCollection
+    if (value !== undefined) {
+      clean[key] = value;
+    }
+  });
+  return clean;
+}
+
+function normalizePlacePayload(data: Partial<Place>): Record<string, any> {
+  const clean = sanitizeForFirestore(data);
+  return {
+    ...clean,
+    price: Number(clean.price ?? 0),
+    rating: Number(clean.rating ?? 4.8),
+    status: clean.status || 'PUBLISHED',
+    isTrending: Boolean(clean.isTrending),
+    isVerified: Boolean(clean.isVerified),
+    featured: Boolean(clean.featured),
+    ownerId: clean.ownerId || auth.currentUser?.uid || 'admin',
+    tags: Array.isArray(clean.tags) ? clean.tags : []
+  };
+}
+
+function normalizeProviderPayload(data: Partial<TourOperator>): Record<string, any> {
+  const clean = sanitizeForFirestore(data);
+  const verifiedFlag = clean.isVerified ?? clean.verified ?? true;
+  const phoneVal = clean.phone || '';
+  const whatsappVal = clean.whatsapp || phoneVal || '';
+  const websiteVal = clean.websiteUrl || '';
+  const bookingVal = clean.bookingLink || websiteVal || '';
+  return {
+    ...clean,
+    type: clean.type || 'COMPANY',
+    basePrice: Number(clean.basePrice ?? 15000),
+    rating: Number(clean.rating ?? 4.8),
+    verified: Boolean(verifiedFlag),
+    isVerified: Boolean(verifiedFlag),
+    featured: Boolean(clean.featured),
+    phone: phoneVal,
+    whatsapp: whatsappVal,
+    websiteUrl: websiteVal,
+    bookingLink: bookingVal,
+    specialties: Array.isArray(clean.specialties) ? clean.specialties : [],
+    languages: Array.isArray(clean.languages) ? clean.languages : []
+  };
+}
+
+function normalizeEventPayload(data: Partial<Event>): Record<string, any> {
+  const clean = sanitizeForFirestore(data);
+  const booked = Number(clean.bookedCapacity ?? clean.registrations ?? 0);
+  const platforms = Array.isArray(clean.bookingPlatforms)
+    ? clean.bookingPlatforms
+        .map((p: any) => ({
+          platform: String(p?.platform || '').trim() || 'Booking Link',
+          url: String(p?.url || '').trim()
+        }))
+        .filter((p: any) => p.url.length > 0)
+    : [];
+  const primaryBooking = clean.bookingLink || platforms[0]?.url || '';
+  return {
+    ...clean,
+    price: Number(clean.price ?? 0),
+    date: clean.date || new Date().toISOString().split('T')[0],
+    totalCapacity: Number(clean.totalCapacity ?? 100),
+    bookedCapacity: booked,
+    registrations: Number(clean.registrations ?? booked),
+    interestedCount: Number(clean.interestedCount ?? 0),
+    status: clean.status || 'PUBLISHED',
+    featured: Boolean(clean.featured),
+    bookingPlatforms: platforms,
+    bookingLink: primaryBooking,
+    gallery: Array.isArray(clean.gallery) ? clean.gallery.filter(Boolean) : []
+  };
+}
 
 // ========== PLACES SERVICE ==========
 export const placesService = {
@@ -113,7 +191,11 @@ export const placesService = {
     const path = 'places';
     try {
       const snapshot = await getDocs(collection(db, path));
-      return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Place));
+      return snapshot.docs.map(docSnap => ({
+        id: docSnap.id,
+        ...docSnap.data(),
+        _source: 'firestore'
+      } as Place));
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, path);
       return [];
@@ -122,7 +204,7 @@ export const placesService = {
   getById: async (id: string) => {
     try {
       const docSnap = await getDoc(doc(db, 'places', id));
-      return docSnap.exists() ? ({ id: docSnap.id, ...docSnap.data() } as Place) : null;
+      return docSnap.exists() ? ({ id: docSnap.id, ...docSnap.data(), _source: 'firestore' } as Place) : null;
     } catch (e) {
       return null;
     }
@@ -130,31 +212,33 @@ export const placesService = {
   create: async (data: Partial<Place>) => {
     const path = 'places';
     try {
-      const docRef = await addDoc(collection(db, path), {
-        ...data,
-        rating: data.rating || 4.5,
-        status: data.status || 'PUBLISHED',
-        ownerId: auth.currentUser?.uid || 'admin',
+      const payload = {
+        ...normalizePlacePayload(data),
         createdAt: serverTimestamp()
-      });
+      };
+      const docRef = await addDoc(collection(db, path), payload);
       await auditLogService.logAction('CREATE_PLACE', 'Place', docRef.id, { name: data.name });
-      return { id: docRef.id, ...data };
+      return { id: docRef.id, ...payload, _source: 'firestore' } as unknown as Place;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
+  },
+  upsertWithId: async (id: string, data: Partial<Place>) => {
+    const path = `places/${id}`;
+    try {
+      const payload = {
+        ...normalizePlacePayload(data),
+        updatedAt: serverTimestamp()
+      };
+      await setDoc(doc(db, 'places', id), payload, { merge: true });
+      await auditLogService.logAction('UPSERT_PLACE', 'Place', id, { name: data.name });
+      return { id, ...payload, _source: 'firestore' } as unknown as Place;
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, path);
     }
   },
   update: async (id: string, data: Partial<Place>) => {
-    const path = `places/${id}`;
-    try {
-      await updateDoc(doc(db, 'places', id), {
-        ...data,
-        updatedAt: serverTimestamp()
-      });
-      await auditLogService.logAction('UPDATE_PLACE', 'Place', id, { name: data.name });
-      return { id, ...data };
-    } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, path);
-    }
+    return placesService.upsertWithId(id, data);
   },
   delete: async (id: string) => {
     const path = `places/${id}`;
@@ -168,47 +252,121 @@ export const placesService = {
   }
 };
 
-// ========== TOUR OPERATORS SERVICE ==========
+// ========== TOUR OPERATORS / PROVIDERS SERVICE (Canonical collection: 'providers') ==========
 export const operatorsService = {
   getAll: async () => {
-    const path = 'operators';
+    const path = 'providers';
     try {
       const snapshot = await getDocs(collection(db, path));
-      return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as TourOperator));
+      const providers = snapshot.docs.map(docSnap => {
+        const d = docSnap.data();
+        const verified = Boolean(d.isVerified ?? d.verified ?? false);
+        return {
+          id: docSnap.id,
+          ...d,
+          verified,
+          isVerified: verified,
+          rating: Number(d.rating ?? 4.8),
+          basePrice: Number(d.basePrice ?? 0),
+          _source: 'firestore'
+        } as TourOperator;
+      });
+
+      // Also inspect legacy 'operators' and 'guides' collections for any unmigrated records
+      const seenIds = new Set(providers.map(p => p.id));
+      const legacyLists: TourOperator[] = [];
+
+      try {
+        const legacyOpsSnap = await getDocs(collection(db, 'operators'));
+        legacyOpsSnap.docs.forEach(docSnap => {
+          if (!seenIds.has(docSnap.id)) {
+            const d = docSnap.data();
+            seenIds.add(docSnap.id);
+            legacyLists.push({
+              id: docSnap.id,
+              ...d,
+              type: d.type || 'COMPANY',
+              verified: Boolean(d.isVerified ?? d.verified ?? true),
+              isVerified: Boolean(d.isVerified ?? d.verified ?? true),
+              rating: Number(d.rating ?? 4.8),
+              basePrice: Number(d.basePrice ?? 15000),
+              _source: 'legacy',
+              _legacyCollection: 'operators'
+            } as TourOperator);
+          }
+        });
+      } catch (e) {
+        console.warn('Could not read legacy operators collection:', e);
+      }
+
+      try {
+        const legacyGuidesSnap = await getDocs(collection(db, 'guides'));
+        legacyGuidesSnap.docs.forEach(docSnap => {
+          if (!seenIds.has(docSnap.id)) {
+            const d = docSnap.data();
+            seenIds.add(docSnap.id);
+            legacyLists.push({
+              id: docSnap.id,
+              ...d,
+              type: d.type || 'INDIVIDUAL',
+              verified: Boolean(d.isVerified ?? d.verified ?? true),
+              isVerified: Boolean(d.isVerified ?? d.verified ?? true),
+              rating: Number(d.rating ?? 4.9),
+              basePrice: Number(d.basePrice ?? 10000),
+              _source: 'legacy',
+              _legacyCollection: 'guides'
+            } as TourOperator);
+          }
+        });
+      } catch (e) {
+        console.warn('Could not read legacy guides collection:', e);
+      }
+
+      return [...providers, ...legacyLists];
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, path);
       return [];
     }
   },
   create: async (data: Partial<TourOperator>) => {
-    const path = 'operators';
+    const path = 'providers';
     try {
-      const docRef = await addDoc(collection(db, path), {
-        ...data,
-        verified: data.verified ?? true,
+      const payload = {
+        ...normalizeProviderPayload(data),
         createdAt: serverTimestamp()
-      });
-      await auditLogService.logAction('CREATE_OPERATOR', 'TourOperator', docRef.id, { name: data.name });
-      return { id: docRef.id, ...data };
+      };
+      const docRef = await addDoc(collection(db, path), payload);
+      await auditLogService.logAction('CREATE_PROVIDER', 'Provider', docRef.id, { name: data.name });
+      return { id: docRef.id, ...payload, _source: 'firestore' } as unknown as TourOperator;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
+  },
+  upsertWithId: async (id: string, data: Partial<TourOperator>) => {
+    const path = `providers/${id}`;
+    try {
+      const payload = {
+        ...normalizeProviderPayload(data),
+        updatedAt: serverTimestamp()
+      };
+      await setDoc(doc(db, 'providers', id), payload, { merge: true });
+      await auditLogService.logAction('UPSERT_PROVIDER', 'Provider', id, { name: data.name });
+      return { id, ...payload, _source: 'firestore' } as unknown as TourOperator;
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, path);
     }
   },
   update: async (id: string, data: Partial<TourOperator>) => {
-    const path = `operators/${id}`;
-    try {
-      await updateDoc(doc(db, 'operators', id), data);
-      await auditLogService.logAction('UPDATE_OPERATOR', 'TourOperator', id, { name: data.name });
-      return { id, ...data };
-    } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, path);
-    }
+    return operatorsService.upsertWithId(id, data);
   },
-  delete: async (id: string) => {
-    const path = `operators/${id}`;
+  delete: async (id: string, legacyCollection?: 'operators' | 'guides') => {
+    const path = `providers/${id}`;
     try {
-      await deleteDoc(doc(db, 'operators', id));
-      await auditLogService.logAction('DELETE_OPERATOR', 'TourOperator', id);
+      await deleteDoc(doc(db, 'providers', id));
+      if (legacyCollection) {
+        await deleteDoc(doc(db, legacyCollection, id)).catch(() => undefined);
+      }
+      await auditLogService.logAction('DELETE_PROVIDER', 'Provider', id);
       return true;
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, path);
@@ -222,7 +380,7 @@ export const guidesService = {
     const path = 'guides';
     try {
       const snapshot = await getDocs(collection(db, path));
-      return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Guide));
+      return snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as Guide));
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, path);
       return [];
@@ -270,7 +428,11 @@ export const eventsService = {
     const path = 'events';
     try {
       const snapshot = await getDocs(collection(db, path));
-      return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Event));
+      return snapshot.docs.map(docSnap => ({
+        id: docSnap.id,
+        ...docSnap.data(),
+        _source: 'firestore'
+      } as Event));
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, path);
       return [];
@@ -279,26 +441,33 @@ export const eventsService = {
   create: async (data: Partial<Event>) => {
     const path = 'events';
     try {
-      const docRef = await addDoc(collection(db, path), {
-        ...data,
-        status: data.status || 'PUBLISHED',
+      const payload = {
+        ...normalizeEventPayload(data),
         createdAt: serverTimestamp()
-      });
+      };
+      const docRef = await addDoc(collection(db, path), payload);
       await auditLogService.logAction('CREATE_EVENT', 'Event', docRef.id, { title: data.title });
-      return { id: docRef.id, ...data };
+      return { id: docRef.id, ...payload, _source: 'firestore' } as unknown as Event;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
+  },
+  upsertWithId: async (id: string, data: Partial<Event>) => {
+    const path = `events/${id}`;
+    try {
+      const payload = {
+        ...normalizeEventPayload(data),
+        updatedAt: serverTimestamp()
+      };
+      await setDoc(doc(db, 'events', id), payload, { merge: true });
+      await auditLogService.logAction('UPSERT_EVENT', 'Event', id, { title: data.title });
+      return { id, ...payload, _source: 'firestore' } as unknown as Event;
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, path);
     }
   },
   update: async (id: string, data: Partial<Event>) => {
-    const path = `events/${id}`;
-    try {
-      await updateDoc(doc(db, 'events', id), data);
-      await auditLogService.logAction('UPDATE_EVENT', 'Event', id, { title: data.title });
-      return { id, ...data };
-    } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, path);
-    }
+    return eventsService.upsertWithId(id, data);
   },
   delete: async (id: string) => {
     const path = `events/${id}`;
@@ -318,7 +487,7 @@ export const categoriesService = {
     const path = 'categories';
     try {
       const snapshot = await getDocs(collection(db, path));
-      return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Category));
+      return snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as Category));
     } catch (error) {
       return [];
     }
@@ -362,7 +531,7 @@ export const mediaService = {
     const path = 'media';
     try {
       const snapshot = await getDocs(collection(db, path));
-      return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as MediaAsset));
+      return snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as MediaAsset));
     } catch (error) {
       return [];
     }
@@ -426,7 +595,7 @@ export const registrationsService = {
         where('status', '==', 'PENDING')
       );
       const snapshot = await getDocs(q);
-      return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Registration));
+      return snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as Registration));
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, path);
       return [];
@@ -440,7 +609,7 @@ export const registrationsService = {
         where('status', '==', status)
       );
       const snapshot = await getDocs(q);
-      return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Registration));
+      return snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as Registration));
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, path);
       return [];
@@ -472,44 +641,65 @@ export const registrationsService = {
         reviewedAt: new Date().toISOString() 
       });
       
-      // Determine collection type
+      // Publish approved Tour Operators and Guides into canonical 'providers' collection
       if (data.type === 'GUIDE') {
-        await setDoc(doc(db, 'guides', id), {
+        const providerPayload = {
           name: data.businessName,
+          type: 'INDIVIDUAL',
           title: 'Licensed Guide',
           bio: data.description,
+          basePrice: 10000,
+          rating: 5.0,
+          region: (data.details as any)?.region || '',
+          town: (data.details as any)?.town || '',
+          location: (data.details as any)?.location || data.details?.address || data.details?.areasOperated || 'Kenya',
+          specialties: data.details?.specialties || data.details?.services || [],
+          languages: data.details?.languages || ['English', 'Swahili'],
           email: data.email,
           phone: data.phone,
           whatsapp: data.phone || '',
           websiteUrl: data.details?.websiteUrl || '',
           bookingLink: data.details?.bookingLink || data.details?.websiteUrl || '',
-          details: data.details,
           imageUrl: data.documents.logoUrl || data.documents.profilePhotoUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb',
           verified: true,
+          isVerified: true,
           registeredAt: new Date().toISOString()
-        }, { merge: true });
+        };
+        await setDoc(doc(db, 'providers', id), providerPayload, { merge: true });
       } else if (data.type === 'OPERATOR') {
-        await setDoc(doc(db, 'operators', id), {
+        const providerPayload = {
           name: data.businessName,
           type: 'COMPANY',
           bio: data.description,
+          basePrice: 15000,
+          rating: 5.0,
+          region: (data.details as any)?.region || '',
+          town: (data.details as any)?.town || '',
+          location: (data.details as any)?.location || data.details?.address || data.details?.areasOperated || 'Kenya',
+          specialties: data.details?.specialties || data.details?.services || [],
+          languages: data.details?.languages || ['English', 'Swahili'],
           email: data.email,
           phone: data.phone,
           whatsapp: data.phone || '',
           websiteUrl: data.details?.websiteUrl || '',
           bookingLink: data.details?.bookingLink || data.details?.websiteUrl || '',
-          details: data.details,
           imageUrl: data.documents.logoUrl || 'https://images.unsplash.com/photo-1516426122078-c23e76319801',
           verified: true,
+          isVerified: true,
           registeredAt: new Date().toISOString()
-        }, { merge: true });
+        };
+        await setDoc(doc(db, 'providers', id), providerPayload, { merge: true });
       } else {
         // Place / Business (RESTAURANT, HOTEL, EXPERIENCE, SHOPPING, etc.)
         await setDoc(doc(db, 'places', id), {
           name: data.businessName,
           description: data.description,
           category: data.type === 'SHOPPING' ? 'SHOPPING' : (data.type as any),
-          location: data.details?.address || 'Kenya',
+          region: (data.details as any)?.region || '',
+          town: (data.details as any)?.town || '',
+          location: (data.details as any)?.location || data.details?.address || 'Kenya',
+          ...(typeof data.details?.latitude === 'number' ? { latitude: data.details.latitude } : {}),
+          ...(typeof data.details?.longitude === 'number' ? { longitude: data.details.longitude } : {}),
           imageUrl: data.documents.logoUrl || data.documents.photos?.[0] || 'https://images.unsplash.com/photo-1547471080-7cc2caa01a7e',
           ownerId: adminId,
           price: 0,
@@ -535,7 +725,7 @@ export const usersService = {
     const path = 'users';
     try {
       const snapshot = await getDocs(collection(db, path));
-      return snapshot.docs.map(doc => ({ uid: doc.id, ...doc.data() } as AppUser));
+      return snapshot.docs.map(docSnap => ({ uid: docSnap.id, ...docSnap.data() } as AppUser));
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, path);
       return [];
@@ -553,13 +743,66 @@ export const usersService = {
 };
 
 // ========== SITE SETTINGS SERVICE ==========
+export function mergeSiteSettings(data?: Partial<SiteSettings> | null): SiteSettings {
+  const incoming = data || {};
+  return {
+    ...DEFAULT_SITE_SETTINGS,
+    ...incoming,
+    navigation: {
+      ...DEFAULT_SITE_SETTINGS.navigation!,
+      ...(incoming.navigation || {})
+    },
+    footer: {
+      ...DEFAULT_SITE_SETTINGS.footer!,
+      ...(incoming.footer || {}),
+      supportLinks: {
+        ...DEFAULT_SITE_SETTINGS.footer!.supportLinks,
+        ...(incoming.footer?.supportLinks || {})
+      }
+    },
+    colors: {
+      ...DEFAULT_SITE_SETTINGS.colors!,
+      ...(incoming.colors || {})
+    },
+    socialLinks: {
+      ...DEFAULT_SITE_SETTINGS.socialLinks!,
+      ...(incoming.socialLinks || {})
+    },
+    statsItems: Array.isArray(incoming.statsItems) && incoming.statsItems.length > 0
+      ? incoming.statsItems
+      : DEFAULT_SITE_SETTINGS.statsItems,
+    hiddenMockIds: {
+      places: incoming.hiddenMockIds?.places || [],
+      events: incoming.hiddenMockIds?.events || [],
+      providers: incoming.hiddenMockIds?.providers || []
+    }
+  };
+}
+
+function stripUndefinedDeep<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map(item => stripUndefinedDeep(item)) as unknown as T;
+  }
+  if (value && typeof value === 'object' && !(value instanceof Date)) {
+    const out: Record<string, any> = {};
+    Object.entries(value as Record<string, any>).forEach(([k, v]) => {
+      if (v !== undefined && !k.startsWith('_')) {
+        out[k] = stripUndefinedDeep(v);
+      }
+    });
+    return out as T;
+  }
+  return value;
+}
+
 export const siteSettingsService = {
   getSettings: async (): Promise<SiteSettings> => {
+    const path = 'site_config/main';
     try {
       const docSnap = await getDoc(doc(db, 'site_config', 'main'));
       if (docSnap.exists()) {
         const data = docSnap.data() as SiteSettings;
-        const merged = { ...DEFAULT_SITE_SETTINGS, ...data };
+        const merged = mergeSiteSettings(data);
         localStorage.setItem('places_site_settings', JSON.stringify(merged));
         return merged;
       }
@@ -570,32 +813,172 @@ export const siteSettingsService = {
     const cached = localStorage.getItem('places_site_settings');
     if (cached) {
       try {
-        return { ...DEFAULT_SITE_SETTINGS, ...JSON.parse(cached) };
+        return mergeSiteSettings(JSON.parse(cached));
       } catch (e) {}
     }
 
-    return DEFAULT_SITE_SETTINGS;
+    return mergeSiteSettings(DEFAULT_SITE_SETTINGS);
   },
 
   updateSettings: async (settings: Partial<SiteSettings>): Promise<SiteSettings> => {
+    const path = 'site_config/main';
     const current = await siteSettingsService.getSettings();
-    const updated: SiteSettings = {
+    const updated: SiteSettings = mergeSiteSettings({
       ...current,
       ...settings,
       heroBgImage: (settings.heroBgImage ?? current.heroBgImage ?? '').trim(),
       eventsBgImage: (settings.eventsBgImage ?? current.eventsBgImage ?? '').trim(),
       partnerBgImage: (settings.partnerBgImage ?? current.partnerBgImage ?? '').trim(),
-    };
-    localStorage.setItem('places_site_settings', JSON.stringify(updated));
+      logoUrl: (settings.logoUrl ?? current.logoUrl ?? '').trim(),
+      footerText: settings.footer?.copyrightText ?? settings.footerText ?? current.footer?.copyrightText ?? current.footerText,
+      updatedAt: new Date().toISOString()
+    });
+
+    const payload = stripUndefinedDeep(updated);
 
     try {
-      await setDoc(doc(db, 'site_config', 'main'), { ...updated, updatedAt: new Date().toISOString() }, { merge: true });
-      await auditLogService.logAction('UPDATE_SITE_SETTINGS', 'SiteConfig', 'main', { updatedFields: Object.keys(settings) });
+      await setDoc(doc(db, 'site_config', 'main'), payload, { merge: true });
     } catch (error) {
-      console.warn('Failed to persist site settings to Firestore:', error);
+      handleFirestoreError(error, OperationType.WRITE, path);
     }
 
+    // Only update local cache and log audit after Firestore confirms the save
+    localStorage.setItem('places_site_settings', JSON.stringify(updated));
+    await auditLogService.logAction('UPDATE_SITE_SETTINGS', 'SiteConfig', 'main', { updatedFields: Object.keys(settings) });
+
     return updated;
+  }
+};
+
+// ========== CATALOG SYNC SERVICE (Demo & localStorage <-> Firestore) ==========
+export const catalogSyncService = {
+  getHiddenMockIds: async (): Promise<{ places: string[]; events: string[]; providers: string[] }> => {
+    const settings = await siteSettingsService.getSettings();
+    return {
+      places: settings.hiddenMockIds?.places || [],
+      events: settings.hiddenMockIds?.events || [],
+      providers: settings.hiddenMockIds?.providers || []
+    };
+  },
+
+  hideMockId: async (kind: 'places' | 'events' | 'providers', id: string) => {
+    const current = await catalogSyncService.getHiddenMockIds();
+    const nextList = Array.from(new Set([...(current[kind] || []), id]));
+    await siteSettingsService.updateSettings({
+      hiddenMockIds: {
+        ...current,
+        [kind]: nextList
+      }
+    });
+  },
+
+  getLocalItems: (): { places: Place[]; events: Event[] } => {
+    let localPlaces: Place[] = [];
+    let localEvents: Event[] = [];
+    try {
+      const rawPlaces = localStorage.getItem('places_custom_partners');
+      if (rawPlaces) {
+        const parsed = JSON.parse(rawPlaces);
+        if (Array.isArray(parsed)) {
+          localPlaces = parsed.map((p: any) => ({
+            ...p,
+            id: String(p.id || `local-place-${Date.now()}`),
+            name: p.name || p.title || 'Local Partner Place',
+            category: p.category || 'EXPERIENCE',
+            description: p.description || '',
+            location: p.location || 'Kenya',
+            imageUrl: p.imageUrl || '',
+            price: Number(p.price ?? 0),
+            rating: Number(p.rating ?? 4.9),
+            status: p.status || 'PUBLISHED',
+            _source: 'local' as const
+          }));
+        }
+      }
+    } catch (e) {
+      console.warn('Failed to parse localStorage places_custom_partners:', e);
+    }
+
+    try {
+      const rawEvents = localStorage.getItem('places_custom_events');
+      if (rawEvents) {
+        const parsed = JSON.parse(rawEvents);
+        if (Array.isArray(parsed)) {
+          localEvents = parsed.map((ev: any) => ({
+            ...ev,
+            id: String(ev.id || `local-event-${Date.now()}`),
+            title: ev.title || 'Local Custom Event',
+            category: ev.category || 'CULTURE',
+            description: ev.description || '',
+            location: ev.location || 'Nairobi, Kenya',
+            date: ev.date || new Date().toISOString().split('T')[0],
+            price: Number(ev.price ?? 0),
+            imageUrl: ev.imageUrl || '',
+            status: ev.status || 'PUBLISHED',
+            _source: 'local' as const
+          }));
+        }
+      }
+    } catch (e) {
+      console.warn('Failed to parse localStorage places_custom_events:', e);
+    }
+
+    return { places: localPlaces, events: localEvents };
+  },
+
+  removeLocalItem: (kind: 'places' | 'events', id: string) => {
+    const key = kind === 'places' ? 'places_custom_partners' : 'places_custom_events';
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        const filtered = parsed.filter((item: any) => item.id !== id);
+        if (filtered.length === 0) {
+          localStorage.removeItem(key);
+        } else {
+          localStorage.setItem(key, JSON.stringify(filtered));
+        }
+      }
+    } catch (e) {
+      console.warn(`Failed to remove localStorage item from ${key}:`, e);
+    }
+  },
+
+  migrateItemsToFirestore: async (payload: {
+    places?: Place[];
+    events?: Event[];
+    providers?: TourOperator[];
+  }) => {
+    let migratedPlaces = 0;
+    let migratedEvents = 0;
+    let migratedProviders = 0;
+
+    for (const p of payload.places || []) {
+      await placesService.upsertWithId(p.id, p);
+      if (p._source === 'local') {
+        catalogSyncService.removeLocalItem('places', p.id);
+      }
+      migratedPlaces++;
+    }
+
+    for (const ev of payload.events || []) {
+      await eventsService.upsertWithId(ev.id, ev);
+      if (ev._source === 'local') {
+        catalogSyncService.removeLocalItem('events', ev.id);
+      }
+      migratedEvents++;
+    }
+
+    for (const op of payload.providers || []) {
+      await operatorsService.upsertWithId(op.id, op);
+      if (op._source === 'legacy' && op._legacyCollection) {
+        await deleteDoc(doc(db, op._legacyCollection, op.id)).catch(() => undefined);
+      }
+      migratedProviders++;
+    }
+
+    return { migratedPlaces, migratedEvents, migratedProviders };
   }
 };
 

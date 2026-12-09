@@ -58,7 +58,8 @@ export const Hero: React.FC<HeroProps> = ({ onSearch, trendingPlaces }) => {
             className="font-serif text-3xl sm:text-5xl font-bold leading-tight text-white tracking-tight"
           >
             {settings.heroTitle} <br />
-            <span className="text-safari italic">{settings.heroTitleHighlight}</span> of Kenya
+            <span className="text-safari italic">{settings.heroTitleHighlight}</span>{' '}
+            {settings.heroTitleSuffix ?? 'of Kenya'}
           </motion.h1>
           <motion.p 
             initial={{ y: 30, opacity: 0 }}
@@ -96,7 +97,7 @@ export const Hero: React.FC<HeroProps> = ({ onSearch, trendingPlaces }) => {
                 type="submit"
                 className="h-full px-5 sm:px-8 bg-navy hover:bg-navy-light text-white rounded-full font-black uppercase tracking-[0.15em] text-[10px] sm:text-[11px] shadow-xl transition-all active:scale-95 cursor-pointer whitespace-nowrap"
               >
-                Explore
+                {settings.heroButtonText || 'Explore'}
               </button>
             </div>
           </motion.form>

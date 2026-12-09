@@ -208,7 +208,7 @@ export const WhereToGo: React.FC<WhereToGoProps> = ({ events, onAddToTrip, saved
             title={showCalendar ? "Hide calendar date picker" : "Show calendar date picker"}
           >
             <Calendar size={13} className={showCalendar ? 'text-safari' : 'text-navy/50'} />
-            <span>{showCalendar ? 'Hide Calendar' : 'Show Calendar'}</span>
+            <span>{showCalendar ? (settings.eventsCalendarHideLabel || 'Hide Calendar') : (settings.eventsCalendarShowLabel || 'Show Calendar')}</span>
           </button>
         </div>
 
@@ -343,12 +343,12 @@ export const WhereToGo: React.FC<WhereToGoProps> = ({ events, onAddToTrip, saved
                 <h2 className="font-serif font-bold text-lg md:text-xl text-navy">
                   {selectedDate
                     ? `Events on ${selectedDate.toLocaleDateString('en-KE', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}`
-                    : 'All Events & Experiences'}
+                    : (settings.eventsPageTitle || 'All Events & Experiences')}
                 </h2>
                 <p className="text-xs text-navy/40">
                   {selectedDate
                     ? 'Filtered by chosen date (click date again to clear filter)'
-                    : 'Showing all scheduled events in Kenya'}
+                    : (settings.eventsPageSubtitle || 'Showing all scheduled events in Kenya')}
                 </p>
               </div>
               <div className="flex items-center gap-2">

@@ -4,6 +4,8 @@ import { PlaceCard } from './PlaceCard';
 import { ArrowRight } from 'lucide-react';
 import { motion } from 'motion/react';
 
+import { useSiteSettings } from '../hooks/useFirestore';
+
 interface TrendingNowProps {
   places: Place[];
   onPlaceClick: (place: Place) => void;
@@ -11,19 +13,24 @@ interface TrendingNowProps {
 }
 
 export const TrendingNow: React.FC<TrendingNowProps> = ({ places, onPlaceClick, onViewAll }) => {
+  const { settings } = useSiteSettings();
+
   return (
     <section className="py-8 sm:py-12 bg-white">
       <div className="max-w-7xl mx-auto px-6">
         <div className="flex flex-col md:flex-row justify-between items-end gap-4 mb-6 md:mb-8">
           <div className="space-y-1">
-            <span className="text-safari font-semibold uppercase tracking-wider text-xs">What's Hot</span>
-            <h2 className="text-2xl sm:text-3xl font-serif font-bold text-navy tracking-tight leading-tight">Trending Now</h2>
+            <span className="text-safari font-semibold uppercase tracking-wider text-xs">{settings.trendingBadge || "What's Hot"}</span>
+            <h2 className="text-2xl sm:text-3xl font-serif font-bold text-navy tracking-tight leading-tight">{settings.trendingTitle || 'Trending Now'}</h2>
+            {settings.trendingSubtitle && (
+              <p className="text-navy/70 text-sm font-normal max-w-xl">{settings.trendingSubtitle}</p>
+            )}
           </div>
           <button 
             onClick={onViewAll}
             className="group flex items-center gap-3 text-xs font-bold uppercase tracking-wider text-navy/60 hover:text-safari transition-colors shrink-0"
           >
-            Explore All <div className="w-8 h-8 rounded-full border border-navy/10 flex items-center justify-center group-hover:bg-safari group-hover:text-white transition-all"><ArrowRight size={14} /></div>
+            {settings.trendingCtaText || 'Explore All'} <div className="w-8 h-8 rounded-full border border-navy/10 flex items-center justify-center group-hover:bg-safari group-hover:text-white transition-all"><ArrowRight size={14} /></div>
           </button>
         </div>
 
