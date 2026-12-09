@@ -89,9 +89,18 @@ export const onRegistrationUpdate = functions.firestore
 
 // Set Admin Role Callable
 export const setAdminRole = functions.https.onCall(async (data, context) => {
-  // Only allow existing admins to promote others, or if it's the very first user (simplified for dev)
+  // Only a caller with the admin custom claim may grant another user admin access.
+  if (!context.auth?.token.admin) {
+    throw new functions.https.HttpsError(
+      "permission-denied",
+      "Only an administrator can grant admin access."
+    );
+  }
+
   const uid = data.uid;
-  if (!uid) throw new functions.https.HttpsError('invalid-argument', 'UID required');
+  if (typeof uid !== "string" || !uid.trim()) {
+    throw new functions.https.HttpsError("invalid-argument", "A valid UID is required.");
+  }
   
   await admin.firestore().collection("users").doc(uid).set({
     role: "ADMIN"
