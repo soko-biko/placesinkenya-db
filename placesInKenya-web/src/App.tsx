@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
 import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
 import { PlaceCard } from './components/PlaceCard';
@@ -32,6 +32,13 @@ import { StatsBar } from './components/StatsBar';
 import { PartnerInviteStrip } from './components/PartnerInviteStrip';
 import { Container } from './components/Container';
 import { ErrorBoundary } from './components/ErrorBoundary';
+
+const MemoizedHero = React.memo(Hero);
+const MemoizedTrendingNow = React.memo(TrendingNow);
+const MemoizedUpcomingExperiences = React.memo(UpcomingExperiences);
+const MemoizedOperatorSpotlight = React.memo(OperatorSpotlight);
+const MemoizedStatsBar = React.memo(StatsBar);
+const MemoizedPartnerInviteStrip = React.memo(PartnerInviteStrip);
 
 const SkeletonLoader: React.FC<{ logoUrl?: string; siteName?: string }> = ({ logoUrl = LOGO_URL, siteName = 'PlacesInKenya' }) => (
     <div className="min-h-screen bg-off-white flex flex-col items-center justify-center space-y-6 relative overflow-hidden">
@@ -90,9 +97,9 @@ const App: React.FC = () => {
   const [authError, setAuthError] = useState('');
 
   // Firestore Data
-  const { places, loading: placesLoading } = usePlaces();
-  const { places: trendingPlaces, loading: trendingLoading } = useTrendingPlaces();
-  const { operators, loading: operatorsLoading } = useOperators();
+  const { places } = usePlaces();
+  const { places: trendingPlaces } = useTrendingPlaces();
+  const { operators } = useOperators();
   const { events: firestoreEvents } = useEvents();
   const { settings: siteSettings } = useSiteSettings();
 
@@ -239,54 +246,61 @@ const App: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const hiddenPlaces = new Set(siteSettings.hiddenMockIds?.places || []);
-  const hiddenEvents = new Set(siteSettings.hiddenMockIds?.events || []);
-  const hiddenProviders = new Set(siteSettings.hiddenMockIds?.providers || []);
+  const hiddenPlaces = useMemo(() => new Set(siteSettings.hiddenMockIds?.places || []), [siteSettings.hiddenMockIds?.places]);
+  const hiddenEvents = useMemo(() => new Set(siteSettings.hiddenMockIds?.events || []), [siteSettings.hiddenMockIds?.events]);
+  const hiddenProviders = useMemo(() => new Set(siteSettings.hiddenMockIds?.providers || []), [siteSettings.hiddenMockIds?.providers]);
 
-  const rawEvents = [
-    ...firestoreEvents.filter(e => e.status !== 'DRAFT' && e.status !== 'ARCHIVED'),
-    ...customEvents,
-    ...MOCK_EVENTS.filter(me => !hiddenEvents.has(me.id))
-  ];
-  const mergedEvents = rawEvents.filter((ev, idx, self) => self.findIndex(e => e.id === ev.id) === idx);
+  const mergedEvents = useMemo(() => {
+    const rawEvents = [
+      ...firestoreEvents.filter(e => e.status !== 'DRAFT' && e.status !== 'ARCHIVED'),
+      ...customEvents,
+      ...MOCK_EVENTS.filter(me => !hiddenEvents.has(me.id))
+    ];
+    return rawEvents.filter((ev, idx, self) => self.findIndex(e => e.id === ev.id) === idx);
+  }, [firestoreEvents, customEvents, hiddenEvents]);
 
-  const normalizedCustomPlaces = customPlaces.map((p: any) => ({
-    ...p,
-    name: p.name || p.title || 'Featured Place'
-  }));
-  const rawPlaces: Place[] = [
-    ...normalizedCustomPlaces,
-    ...places.filter(p => p.status !== 'DRAFT' && p.status !== 'ARCHIVED')
-  ];
-  MOCK_PLACES.forEach(mp => {
-    if (!hiddenPlaces.has(mp.id) && !rawPlaces.some(p => p.id === mp.id)) {
-      rawPlaces.push(mp);
-    }
-  });
-  const allDisplayPlaces = rawPlaces.filter((pl, idx, self) => self.findIndex(p => p.id === pl.id) === idx);
+  const allDisplayPlaces = useMemo(() => {
+    const normalizedCustomPlaces = customPlaces.map((p: any) => ({
+      ...p,
+      name: p.name || p.title || 'Featured Place'
+    }));
+    const rawPlaces: Place[] = [
+      ...normalizedCustomPlaces,
+      ...places.filter(p => p.status !== 'DRAFT' && p.status !== 'ARCHIVED')
+    ];
+    MOCK_PLACES.forEach(mp => {
+      if (!hiddenPlaces.has(mp.id) && !rawPlaces.some(p => p.id === mp.id)) {
+        rawPlaces.push(mp);
+      }
+    });
+    return rawPlaces.filter((pl, idx, self) => self.findIndex(p => p.id === pl.id) === idx);
+  }, [customPlaces, places, hiddenPlaces]);
 
-  const displayTrendingPlaces = allDisplayPlaces.filter(p => p.isTrending);
-  const heroTrending = displayTrendingPlaces.length > 0
+  const displayTrendingPlaces = useMemo(() => allDisplayPlaces.filter(p => p.isTrending), [allDisplayPlaces]);
+  const heroTrending = useMemo(() => displayTrendingPlaces.length > 0
     ? displayTrendingPlaces
-    : trendingPlaces.filter(p => p.status !== 'DRAFT' && p.status !== 'ARCHIVED');
+    : trendingPlaces.filter(p => p.status !== 'DRAFT' && p.status !== 'ARCHIVED'),
+  [displayTrendingPlaces, trendingPlaces]);
 
-  const rawOperators: TourOperator[] = operators.map(o => ({
-    ...o,
-    isVerified: o.isVerified ?? o.verified ?? false
-  }));
-  MOCK_OPERATORS.forEach(mo => {
-    if (!hiddenProviders.has(mo.id) && !rawOperators.some(o => o.id === mo.id)) {
-      rawOperators.push(mo);
-    }
-  });
-  const displayOperators = rawOperators;
-  const filteredOperators = operatorFilter.length > 0 
+  const displayOperators = useMemo(() => {
+    const rawOperators: TourOperator[] = operators.map(o => ({
+      ...o,
+      isVerified: o.isVerified ?? o.verified ?? false
+    }));
+    MOCK_OPERATORS.forEach(mo => {
+      if (!hiddenProviders.has(mo.id) && !rawOperators.some(o => o.id === mo.id)) {
+        rawOperators.push(mo);
+      }
+    });
+    return rawOperators;
+  }, [operators, hiddenProviders]);
+  const filteredOperators = useMemo(() => operatorFilter.length > 0
     ? displayOperators.filter(o => o.specialties?.some(s => operatorFilter.includes(s)))
-    : displayOperators;
+    : displayOperators, [displayOperators, operatorFilter]);
 
-  const savedItemIds = savedItems.map(i => i.placeId);
+  const savedItemIds = useMemo(() => savedItems.map(i => i.placeId), [savedItems]);
 
-  const handleNavigate = (page: string) => {
+  const handleNavigate = useCallback((page: string) => {
     setIsAuthOpen(false);
     if (page === 'operators') {
       setOperatorFilter([]);
@@ -296,7 +310,14 @@ const App: React.FC = () => {
     setTimeout(() => {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }, 120);
-  };
+  }, []);
+
+  const handleSelectPlace = useCallback((place: Place) => setSelectedPlace(place), []);
+  const handleSelectEvent = useCallback((event: Event) => setSelectedEvent(event), []);
+  const handleSelectOperator = useCallback((operator: TourOperator) => setSelectedOperator(operator), []);
+  const openDestinations = useCallback(() => handleNavigate('destinations'), [handleNavigate]);
+  const openEvents = useCallback(() => handleNavigate('where-to-go'), [handleNavigate]);
+  const openPartnerRegistration = useCallback(() => handleNavigate('partner-registration'), [handleNavigate]);
 
   const handleCityClick = (city: string) => {
     setDestinationFilter(prev => ({ ...prev, city, query: '' }));
@@ -304,7 +325,7 @@ const App: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleHeroSearch = (q: string, category?: string) => {
+  const handleHeroSearch = useCallback((q: string, category?: string) => {
     setDestinationFilter(prev => ({ 
       ...prev, 
       query: q, 
@@ -312,37 +333,37 @@ const App: React.FC = () => {
     }));
     setActivePage('destinations');
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  }, []);
 
   const renderPage = () => {
     switch (activePage) {
       case 'home':
         return (
           <motion.main key="home" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="pb-0 overflow-x-hidden">
-            <Hero onSearch={handleHeroSearch} trendingPlaces={heroTrending} />
+            <MemoizedHero onSearch={handleHeroSearch} trendingPlaces={heroTrending} />
             
-            <TrendingNow 
+            <MemoizedTrendingNow 
               places={heroTrending} 
-              onPlaceClick={(place) => setSelectedPlace(place)}
-              onViewAll={() => handleNavigate('destinations')}
+              onPlaceClick={handleSelectPlace}
+              onViewAll={openDestinations}
             />
 
-            <UpcomingExperiences 
+            <MemoizedUpcomingExperiences 
               events={mergedEvents} 
-              onEventClick={(event) => setSelectedEvent(event)}
-              onViewAll={() => setActivePage('where-to-go')}
+              onEventClick={handleSelectEvent}
+              onViewAll={openEvents}
             />
             
             {/* REMOVED: Hubs section removed per design update */}
 
-            <OperatorSpotlight 
+            <MemoizedOperatorSpotlight 
               operators={displayOperators} 
-              onOperatorClick={(operator) => setSelectedOperator(operator)}
+              onOperatorClick={handleSelectOperator}
             />
 
-            <StatsBar />
+            <MemoizedStatsBar />
 
-            <PartnerInviteStrip onPartnerClick={() => setActivePage('partner-registration')} />
+            <MemoizedPartnerInviteStrip onPartnerClick={openPartnerRegistration} />
           </motion.main>
         );
       case 'destinations':
@@ -629,3 +650,4 @@ const App: React.FC = () => {
 };
 
 export default App;
+
