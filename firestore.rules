@@ -2,123 +2,163 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 0. Global Safety Net
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // --- Helpers ---
-    function isSignedIn() { return request.auth != null; }
-    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
-    function isAdmin() { 
-      return isSignedIn() && (
-        request.auth.token.admin == true || 
-        request.auth.token.email == 'bikowrld21@gmail.com' ||
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
-        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'ADMIN')
-      ); 
-    }
-    function isVerified() { return isSignedIn() && request.auth.token.email_verified == true; }
-    function incoming() { return request.resource.data; }
-    function existing() { return resource.data; }
-    
-    function isValidId(id) { 
-      return id is string && id.size() <= 128; 
+    function isSignedIn() {
+      return request.auth != null;
     }
 
-    // 1. Places (Public Read, Owner/Admin Write)
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // The bootstrap account must use verified email; all other admins use server-set claims.
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.admin == true ||
+        (
+          request.auth.token.email_verified == true &&
+          request.auth.token.email == 'bikowrld21@gmail.com'
+        )
+      );
+    }
+
+    function validRegistration() {
+      return request.resource.data.keys().hasAll([
+          'type', 'status', 'submittedAt', 'businessName', 'email', 'phone', 'description'
+        ]) &&
+        request.resource.data.status == 'PENDING' &&
+        request.resource.data.type in [
+          'OPERATOR', 'GUIDE', 'RESTAURANT', 'HOTEL', 'EXPERIENCE', 'CREATOR', 'SHOPPING'
+        ] &&
+        request.resource.data.businessName is string &&
+        request.resource.data.businessName.size() > 0 &&
+        request.resource.data.businessName.size() <= 200 &&
+        request.resource.data.email is string &&
+        request.resource.data.email.size() > 3 &&
+        request.resource.data.email.size() <= 254 &&
+        request.resource.data.phone is string &&
+        request.resource.data.phone.size() <= 40 &&
+        request.resource.data.description is string &&
+        request.resource.data.description.size() <= 5000;
+    }
+
     match /places/{placeId} {
       allow get, list: if true;
-      allow create, update, delete: if isAdmin() || (isSignedIn() && (existing() == null || existing().ownerId == request.auth.uid));
+      allow create, update, delete: if isAdmin();
 
-      // Reviews (Subcollection Pattern)
       match /reviews/{reviewId} {
         allow get, list: if true;
-        allow create, update, delete: if isSignedIn();
+        allow create: if isSignedIn() &&
+          request.resource.data.userId == request.auth.uid;
+        allow update: if isAdmin() || (
+          isSignedIn() &&
+          resource.data.userId == request.auth.uid &&
+          request.resource.data.userId == request.auth.uid
+        );
+        allow delete: if isAdmin() || (
+          isSignedIn() && resource.data.userId == request.auth.uid
+        );
       }
     }
 
-    // 2. User Profiles
     match /users/{userId} {
-      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow get: if isOwner(userId) || isAdmin();
       allow list: if isAdmin();
-      allow create: if isSignedIn();
-      allow update: if isOwner(userId) || isAdmin();
-      
+      allow create: if isOwner(userId) &&
+        request.resource.data.uid == userId &&
+        request.resource.data.email == request.auth.token.email &&
+        request.resource.data.role == 'USER' &&
+        request.resource.data.keys().hasOnly([
+          'uid', 'email', 'role', 'name', 'persona', 'photoURL', 'preferences',
+          'savedPlaces', 'reviews'
+        ]);
+      allow update: if isAdmin() || (
+        isOwner(userId) &&
+        request.resource.data.role == resource.data.role &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.email == resource.data.email &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name', 'persona', 'photoURL', 'preferences', 'savedPlaces', 'reviews'
+        ])
+      );
+
       match /savedItems/{itemId} {
         allow read, write: if isOwner(userId) || isAdmin();
       }
     }
 
-    // 3. Registrations
     match /registrations/{regId} {
-      allow create: if true;
-      allow get, list, update, delete: if isAdmin() || (isSignedIn() && resource.data.email == request.auth.token.email);
+      allow create: if validRegistration();
+      allow get, list: if isAdmin() || (
+        isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        resource.data.email == request.auth.token.email
+      );
+      allow update, delete: if isAdmin();
     }
 
-    // 4. Events
     match /events/{eventId} {
       allow get, list: if true;
-      allow create, update, delete: if isAdmin() || isSignedIn();
+      allow create, update, delete: if isAdmin();
     }
 
-    // 5. Providers, Operators, Guides
-    match /providers/{id} { 
+    match /providers/{id} {
       allow get, list: if true;
-      allow write: if isAdmin() || isSignedIn(); 
-    }
-    match /operators/{id} { 
-      allow get, list: if true;
-      allow write: if isAdmin() || isSignedIn(); 
-    }
-    match /guides/{id} { 
-      allow get, list: if true;
-      allow write: if isAdmin() || isSignedIn(); 
+      allow write: if isAdmin();
     }
 
-    // 6. Categories & Media
+    match /operators/{id} {
+      allow get, list: if true;
+      allow write: if isAdmin();
+    }
+
+    match /guides/{id} {
+      allow get, list: if true;
+      allow write: if isAdmin();
+    }
+
     match /categories/{categoryId} {
       allow get, list: if true;
       allow write: if isAdmin();
     }
+
+    // Media metadata includes uploader details, so keep it admin-only.
     match /media/{mediaId} {
-      allow get, list: if true;
-      allow write: if isAdmin() || isSignedIn();
+      allow read, write: if isAdmin();
     }
 
-    // 7. Site Configuration
+    // This document is intentionally public CMS content; never store secrets here.
     match /site_config/{docId} {
       allow get, list: if true;
       allow write: if isAdmin();
     }
 
-    // 8. Audit Logs
     match /audit_logs/{logId} {
       allow get, list, create: if isAdmin();
     }
 
-    // 9. Admins
-    match /admins/{adminId} { 
-      allow read: if isSignedIn(); 
-      allow write: if isAdmin();
+    match /admins/{adminId} {
+      allow read, write: if isAdmin();
     }
 
-    // 10. Itineraries
     match /itineraries/{itineraryId} {
       allow get, list: if isSignedIn() && resource.data.userId == request.auth.uid;
-      allow create: if isSignedIn() && incoming().userId == request.auth.uid;
-      allow update, delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if isSignedIn() &&
+        resource.data.userId == request.auth.uid &&
+        request.resource.data.userId == request.auth.uid;
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
     }
 
-    // 11. System & Health checks
     match /system/{docId} {
-      allow read: if true;
+      allow get: if docId == 'ping';
     }
+
     match /test/{docId} {
-      allow read: if true;
+      allow get: if docId == 'connection';
     }
   }
 }
-
-
