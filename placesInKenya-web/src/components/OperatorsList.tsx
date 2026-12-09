@@ -1,7 +1,7 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { TourOperator, OperatorType } from '../types';
 import { Search, Star, ShieldCheck, SlidersHorizontal, Check, ChevronDown, X } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion } from 'motion/react';
 import { OperatorDetailModal } from './OperatorDetailModal';
 import { useSiteSettings } from '../hooks/useFirestore';
 
@@ -9,6 +9,56 @@ interface OperatorsListProps {
   operators: TourOperator[];
   initialSpecialties?: string[];
 }
+
+interface IconOperatorCardProps {
+  operator: TourOperator;
+  onSelect: (operator: TourOperator) => void;
+}
+
+const IconOperatorCard: React.FC<IconOperatorCardProps> = React.memo(({ operator, onSelect }) => {
+  const fallbackUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(operator.name)}&background=0D1B2A&color=fff`;
+  const numericRating = Number(operator.rating);
+  const displayRating = (Number.isFinite(numericRating) && numericRating > 0 ? numericRating : 5).toFixed(1);
+
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(operator)}
+      className="bg-white rounded-2xl overflow-hidden border border-navy/5 shadow-sm hover:shadow-md hover:-translate-y-[2px] transition-all duration-300 ease-out flex flex-col h-full group cursor-pointer text-center w-full"
+    >
+      <div className="relative w-full aspect-square overflow-hidden shrink-0 bg-navy/5">
+        <img
+          src={operator.imageUrl || fallbackUrl}
+          alt={operator.name}
+          loading="lazy"
+          onError={(e) => {
+            if (e.currentTarget.src !== fallbackUrl) e.currentTarget.src = fallbackUrl;
+          }}
+          className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ease-out"
+        />
+      </div>
+      <div className="p-2.5 sm:p-3 text-center flex flex-col items-center justify-center gap-1.5 flex-1 w-full min-w-0">
+        <h3 className="text-xs sm:text-sm md:text-base font-serif font-bold text-navy truncate w-full group-hover:text-safari transition-colors">
+          {operator.name}
+        </h3>
+        <div className="flex flex-wrap items-center justify-center gap-1.5 w-full">
+          <span className="inline-flex items-center gap-1 bg-navy/5 text-navy px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold border border-navy/5 shrink-0">
+            <Star size={10} fill="currentColor" className="text-safari shrink-0" />
+            <span>{displayRating}</span>
+          </span>
+          {operator.isVerified && (
+            <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-500/25 px-2 py-0.5 rounded-full text-[9.5px] sm:text-[10.5px] font-bold uppercase tracking-wider shrink-0">
+              <ShieldCheck size={10} className="text-emerald-600 shrink-0" />
+              <span>Verified</span>
+            </span>
+          )}
+        </div>
+      </div>
+    </button>
+  );
+});
+
+IconOperatorCard.displayName = 'IconOperatorCard';
 
 export const OperatorsList: React.FC<OperatorsListProps> = ({ operators, initialSpecialties = [] }) => {
   const { settings } = useSiteSettings();
@@ -19,11 +69,16 @@ export const OperatorsList: React.FC<OperatorsListProps> = ({ operators, initial
   const [selectedLocation, setSelectedLocation] = useState('ALL');
   const [activeTab, setActiveTab] = useState<OperatorType | 'ALL'>('ALL');
   const [selectedOperator, setSelectedOperator] = useState<TourOperator | null>(null);
+  const [visibleCount, setVisibleCount] = useState(24);
   const specialtyMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setSelectedSpecialties(initialSpecialties || []);
   }, [initialSpecialties]);
+
+  useEffect(() => {
+    setVisibleCount(24);
+  }, [searchQuery, selectedSpecialties, selectedLocation, activeTab]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -111,58 +166,11 @@ export const OperatorsList: React.FC<OperatorsListProps> = ({ operators, initial
     return matched;
   }, [operators, searchQuery, selectedSpecialties, selectedLocation, activeTab]);
 
-  const operatorGridClass = 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 transition-all duration-300 ease-out';
-
-  const IconOperatorCard: React.FC<{ operator: TourOperator }> = ({ operator }) => {
-    const fallbackUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(operator.name)}&background=0D1B2A&color=fff`;
-    const numericRating = Number(operator.rating);
-    const displayRating = (Number.isFinite(numericRating) && numericRating > 0 ? numericRating : 5).toFixed(1);
-
-    return (
-      <motion.button
-        type="button"
-        layout
-        transition={{ duration: 0.3, ease: 'easeOut' }}
-        initial={{ opacity: 0, scale: 0.96 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.96 }}
-        onClick={() => setSelectedOperator(operator)}
-        className="bg-white rounded-2xl overflow-hidden border border-navy/5 shadow-sm hover:shadow-md hover:-translate-y-[2px] transition-all duration-300 ease-out flex flex-col h-full group cursor-pointer text-center w-full"
-      >
-        <div className="relative w-full aspect-square overflow-hidden shrink-0 bg-navy/5">
-          <img
-            src={operator.imageUrl || fallbackUrl}
-            alt={operator.name}
-            loading="lazy"
-            onError={(e) => {
-              if (e.currentTarget.src !== fallbackUrl) {
-                e.currentTarget.src = fallbackUrl;
-              }
-            }}
-            className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ease-out"
-            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-          />
-        </div>
-        <div className="p-2.5 sm:p-3 text-center flex flex-col items-center justify-center gap-1.5 flex-1 w-full min-w-0 transition-all duration-300 ease-out">
-          <h3 className="text-xs sm:text-sm md:text-base font-serif font-bold text-navy truncate w-full group-hover:text-safari transition-all duration-300 ease-out">
-            {operator.name}
-          </h3>
-          <div className="flex flex-wrap items-center justify-center gap-1.5 w-full transition-all duration-300 ease-out">
-            <span className="inline-flex items-center gap-1 bg-navy/5 text-navy px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold border border-navy/5 shrink-0 transition-all duration-300 ease-out">
-              <Star size={10} fill="currentColor" className="text-safari shrink-0" />
-              <span>{displayRating}</span>
-            </span>
-            {operator.isVerified && (
-              <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-500/25 px-2 py-0.5 rounded-full text-[9.5px] sm:text-[10.5px] font-bold uppercase tracking-wider shrink-0 transition-all duration-300 ease-out">
-                <ShieldCheck size={10} className="text-emerald-600 shrink-0" />
-                <span>Verified</span>
-              </span>
-            )}
-          </div>
-        </div>
-      </motion.button>
-    );
-  };
+  const visibleOperators = filteredOperators.slice(0, visibleCount);
+  const handleSelectOperator = useCallback((operator: TourOperator) => {
+    setSelectedOperator(operator);
+  }, []);
+  const operatorGridClass = 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4';
 
   return (
     <div className="space-y-6 select-none">
@@ -351,20 +359,24 @@ export const OperatorsList: React.FC<OperatorsListProps> = ({ operators, initial
       </div>
 
       {/* Main Icon View Grid */}
-      <AnimatePresence mode="popLayout">
-         {filteredOperators.length > 0 ? (
+      {filteredOperators.length > 0 ? (
            <div className="w-full">
-             <motion.div 
-               key="operators-icon-view"
-               className={operatorGridClass}
-               initial={{ opacity: 0 }}
-               animate={{ opacity: 1 }}
-               exit={{ opacity: 0 }}
-             >
-               {filteredOperators.map(o => (
-                 <IconOperatorCard key={o.id} operator={o} />
+             <div className={operatorGridClass}>
+               {visibleOperators.map(o => (
+                 <IconOperatorCard key={o.id} operator={o} onSelect={handleSelectOperator} />
                ))}
-             </motion.div>
+             </div>
+             {visibleCount < filteredOperators.length && (
+               <div className="flex justify-center pt-6">
+                 <button
+                   type="button"
+                   onClick={() => setVisibleCount(count => count + 24)}
+                   className="h-10 px-6 bg-white border border-navy/10 text-navy rounded-xl text-xs font-bold hover:border-safari hover:text-safari transition-colors"
+                 >
+                   Show more partners ({filteredOperators.length - visibleOperators.length} remaining)
+                 </button>
+               </div>
+             )}
            </div>
          ) : (
            <motion.div 
@@ -391,7 +403,6 @@ export const OperatorsList: React.FC<OperatorsListProps> = ({ operators, initial
              > Clear Refinements </button>
            </motion.div>
          )}
-      </AnimatePresence>
 
       {selectedOperator && (
         <OperatorDetailModal
@@ -402,3 +413,4 @@ export const OperatorsList: React.FC<OperatorsListProps> = ({ operators, initial
     </div>
   );
 };
+
