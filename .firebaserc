@@ -1,0 +1,18 @@
+{
+  "projects": {
+    "default": "gen-lang-client-0982540386"
+  },
+  "targets": {
+    "gen-lang-client-0982540386": {
+      "hosting": {
+        "web": [
+          "placesinkenya"
+        ],
+        "admin": [
+          "placesinkenya-admin"
+        ]
+      }
+    }
+  },
+  "etags": {}
+}
