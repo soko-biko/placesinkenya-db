@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useSyncExternalStore } from 'react';
 import { 
   collection, 
   doc,
@@ -13,40 +13,69 @@ import { auth, db } from '../firebase/config';
 import { Place, TourOperator, Itinerary, Event, SiteSettings } from '../types';
 import { DEFAULT_SITE_SETTINGS, mergeSiteSettings } from '../firebase/services';
 
-export const useSiteSettings = () => {
-  const [settings, setSettings] = useState<SiteSettings>(() => {
-    const cached = localStorage.getItem('places_site_settings');
-    if (cached) {
-      try { return mergeSiteSettings(JSON.parse(cached)); } catch (e) {}
-    }
-    return DEFAULT_SITE_SETTINGS;
-  });
-  const [loading, setLoading] = useState(true);
+type SiteSettingsSnapshot = { settings: SiteSettings; loading: boolean };
 
-  useEffect(() => {
-    const docRef = doc(db, 'site_config', 'main');
-    const unsubscribe = onSnapshot(docRef, 
+const loadCachedSiteSettings = (): SiteSettings => {
+  if (typeof window === 'undefined') return DEFAULT_SITE_SETTINGS;
+  try {
+    const cached = window.localStorage.getItem('places_site_settings');
+    return cached ? mergeSiteSettings(JSON.parse(cached)) : DEFAULT_SITE_SETTINGS;
+  } catch {
+    return DEFAULT_SITE_SETTINGS;
+  }
+};
+
+let siteSettingsSnapshot: SiteSettingsSnapshot = {
+  settings: loadCachedSiteSettings(),
+  loading: true
+};
+let unsubscribeSiteSettings: (() => void) | null = null;
+const siteSettingsSubscribers = new Set<() => void>();
+
+const notifySiteSettingsSubscribers = () => {
+  siteSettingsSubscribers.forEach(subscriber => subscriber());
+};
+
+const subscribeToSiteSettings = (subscriber: () => void) => {
+  siteSettingsSubscribers.add(subscriber);
+
+  if (!unsubscribeSiteSettings) {
+    unsubscribeSiteSettings = onSnapshot(
+      doc(db, 'site_config', 'main'),
       (docSnap) => {
+        const settings = docSnap.exists()
+          ? mergeSiteSettings(docSnap.data() as SiteSettings)
+          : DEFAULT_SITE_SETTINGS;
+        siteSettingsSnapshot = { settings, loading: false };
         if (docSnap.exists()) {
-          const data = docSnap.data() as SiteSettings;
-          const merged = mergeSiteSettings(data);
-          setSettings(merged);
-          localStorage.setItem('places_site_settings', JSON.stringify(merged));
-        } else {
-          setSettings(DEFAULT_SITE_SETTINGS);
+          try {
+            window.localStorage.setItem('places_site_settings', JSON.stringify(settings));
+          } catch {
+            // Keep the live Firestore settings usable when browser storage is unavailable.
+          }
         }
-        setLoading(false);
+        notifySiteSettingsSubscribers();
       },
       () => {
-        setLoading(false);
+        siteSettingsSnapshot = { ...siteSettingsSnapshot, loading: false };
+        notifySiteSettingsSubscribers();
       }
     );
+  }
 
-    return () => unsubscribe();
-  }, []);
-
-  return { settings, loading };
+  return () => {
+    siteSettingsSubscribers.delete(subscriber);
+    if (siteSettingsSubscribers.size === 0 && unsubscribeSiteSettings) {
+      unsubscribeSiteSettings();
+      unsubscribeSiteSettings = null;
+    }
+  };
 };
+
+const getSiteSettingsSnapshot = () => siteSettingsSnapshot;
+
+export const useSiteSettings = () =>
+  useSyncExternalStore(subscribeToSiteSettings, getSiteSettingsSnapshot, getSiteSettingsSnapshot);
 
 
 enum OperationType {
@@ -148,7 +177,8 @@ export const useTrendingPlaces = () => {
   useEffect(() => {
     const q = query(
       collection(db, 'places'),
-      where('isTrending', '==', true)
+      where('isTrending', '==', true),
+      limit(12)
     );
 
     const unsubscribe = onSnapshot(q, 
@@ -267,3 +297,4 @@ export const useEvents = () => {
 
   return { events, loading };
 };
+
