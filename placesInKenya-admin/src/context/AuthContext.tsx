@@ -52,7 +52,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         console.warn('Unable to verify admin claims; admin access remains disabled.', error);
       }
 
-      setAdminAuthorized(isBootstrapAdmin || hasAdminClaim);
+      let hasAdminRecord = false;
+      try {
+        const adminRecord = await getDoc(doc(db, 'admins', firebaseUser.uid));
+        hasAdminRecord = adminRecord.exists();
+      } catch {
+        // A denied lookup for a non-admin must not grant access.
+      }
+      setAdminAuthorized(isBootstrapAdmin || hasAdminClaim || hasAdminRecord);
 
       try {
         const userRef = doc(db, 'users', firebaseUser.uid);
