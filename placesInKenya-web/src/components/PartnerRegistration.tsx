@@ -98,6 +98,8 @@ export const PartnerRegistration: React.FC = () => {
     category: 'FESTIVALS',
     totalCapacity: 50,
     providerName: '',
+    email: '',
+    phone: '',
     organizerBio: '',
     bookingLink: '',
     bookingPlatforms: [{ platform: 'Website', url: '' }] as Array<{ platform: string; url: string }>,
@@ -250,6 +252,12 @@ export const PartnerRegistration: React.FC = () => {
     setLoading(true);
     setError('');
     try {
+      if (isEventRegistration && (!eventFormData.email.trim() || !eventFormData.phone.trim())) {
+        setError('Please provide the event organizer email and phone number.');
+        setLoading(false);
+        return;
+      }
+
       if (!isEventRegistration && (type === 'OPERATOR' || type === 'GUIDE') && (!formData.details?.specialties || formData.details.specialties.length === 0)) {
         setError('Please select or add at least one specialty before submitting.');
         setLoading(false);
@@ -289,12 +297,6 @@ export const PartnerRegistration: React.FC = () => {
           bookingPlatforms: cleanPlatforms
         };
 
-        try {
-          await addDoc(collection(db, 'events'), eventData);
-        } catch (e) {
-          console.warn('Direct firestore events write failed. Saving registrations log and local storage backup.', e);
-        }
-
         const eventAttachedFiles = eventDoc ? [{
           id: eventDoc.id,
           name: eventDoc.name,
@@ -306,11 +308,13 @@ export const PartnerRegistration: React.FC = () => {
 
         await addDoc(collection(db, 'registrations'), {
           type: 'EXPERIENCE',
+          submissionKind: 'EVENT',
           status: 'PENDING',
           submittedAt: new Date().toISOString(),
           businessName: eventFormData.providerName,
-          email: 'event-partner@placesinkenya.com',
-          phone: '+254700000000',
+          email: eventFormData.email.trim().toLowerCase(),
+          phone: eventFormData.phone.trim(),
+          event: eventData,
           description: `Curated Event listed: ${eventFormData.title}. Desc: ${eventFormData.description}`,
           details: {
             latitude: parseFloat(eventFormData.latitude) || undefined,
@@ -324,10 +328,6 @@ export const PartnerRegistration: React.FC = () => {
           }
         });
 
-        const existingLocal = localStorage.getItem('places_custom_events');
-        const localArr = existingLocal ? JSON.parse(existingLocal) : [];
-        localArr.unshift(eventData);
-        localStorage.setItem('places_custom_events', JSON.stringify(localArr));
       } else {
         const allAttachedFiles = [
           ...(logoDoc ? [logoDoc] : []),
@@ -661,6 +661,16 @@ export const PartnerRegistration: React.FC = () => {
                         <div className="space-y-3">
                            <label className="text-[10px] font-black uppercase tracking-widest text-navy/40 ml-4">Host / Partner Brand Name</label>
                            <input required type="text" value={eventFormData.providerName} onChange={(e) => setEventFormData(prev => ({ ...prev, providerName: e.target.value }))} placeholder="e.g. Outdoor Explorers Collective" className="w-full h-18 bg-white border border-navy/5 rounded-3xl px-8 font-medium text-navy focus:ring-4 focus:ring-safari/10 outline-none transition-all tap-target" />
+                        </div>
+                        <div className="grid sm:grid-cols-2 gap-4">
+                          <div className="space-y-3">
+                            <label className="text-[10px] font-black uppercase tracking-widest text-navy/40 ml-4">Organizer Email</label>
+                            <input required type="email" value={eventFormData.email} onChange={(e) => setEventFormData(prev => ({ ...prev, email: e.target.value }))} placeholder="you@business.co.ke" className="w-full h-18 bg-white border border-navy/5 rounded-3xl px-8 font-medium text-navy focus:ring-4 focus:ring-safari/10 outline-none transition-all tap-target" />
+                          </div>
+                          <div className="space-y-3">
+                            <label className="text-[10px] font-black uppercase tracking-widest text-navy/40 ml-4">Organizer Phone</label>
+                            <input required type="tel" value={eventFormData.phone} onChange={(e) => setEventFormData(prev => ({ ...prev, phone: e.target.value }))} placeholder="+254..." className="w-full h-18 bg-white border border-navy/5 rounded-3xl px-8 font-medium text-navy focus:ring-4 focus:ring-safari/10 outline-none transition-all tap-target" />
+                          </div>
                         </div>
                         <div className="space-y-3">
                            <div className="flex items-center justify-between px-4">
