@@ -53,6 +53,7 @@ export const onPlaceCreated = onDocumentCreated({
     });
 
     const responseText = result.text;
+    if (!responseText) throw new Error("Gemini returned an empty response.");
     const enrichedData = JSON.parse(responseText);
     
     const tags = Array.isArray(enrichedData.tags)
