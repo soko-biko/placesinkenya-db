@@ -642,8 +642,21 @@ export const registrationsService = {
         reviewedAt: new Date().toISOString() 
       });
       
+      // Publish approved event submissions only after admin review.
+      if ((data as any).submissionKind === 'EVENT') {
+        const eventData = (data as any).event;
+        if (!eventData || typeof eventData !== 'object') {
+          throw new Error('Event submission is missing its event details.');
+        }
+        await setDoc(doc(db, 'events', id), {
+          ...eventData,
+          id,
+          status: 'PUBLISHED',
+          ownerId: adminId,
+          publishedAt: new Date().toISOString()
+        }, { merge: true });
       // Publish approved Tour Operators and Guides into canonical 'providers' collection
-      if (data.type === 'GUIDE') {
+      } else if (data.type === 'GUIDE') {
         const providerPayload = {
           name: data.businessName,
           type: 'INDIVIDUAL',
