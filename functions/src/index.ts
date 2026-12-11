@@ -113,7 +113,14 @@ export const setAdminRole = functions.https.onCall(async (data, context) => {
   const isBootstrapAdmin =
     context.auth?.token.email_verified === true &&
     context.auth.token.email === "bikowrld21@gmail.com";
-  if (!context.auth || (context.auth.token.admin !== true && !isBootstrapAdmin)) {
+  const callerAdminRecord = context.auth
+    ? await firestore.collection("admins").doc(context.auth.uid).get()
+    : null;
+  if (!context.auth || (
+    context.auth.token.admin !== true &&
+    !isBootstrapAdmin &&
+    !callerAdminRecord?.exists
+  )) {
     throw new functions.https.HttpsError(
       "permission-denied",
       "Only an administrator can change admin access."
