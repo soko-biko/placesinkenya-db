@@ -1,16 +1,21 @@
 import * as functions from "firebase-functions";
-import { onDocumentCreated } from "firebase-functions/v2/firestore";
+import { onDocumentCreated, onDocumentUpdated } from "firebase-functions/v2/firestore";
+import { getFirestore } from "firebase-admin/firestore";
 import { defineSecret } from "firebase-functions/params";
 import * as admin from "firebase-admin";
 import { GoogleGenAI } from "@google/genai";
 
 admin.initializeApp();
 
+const FIRESTORE_DATABASE_ID = "ai-studio-1b9b5f04-4700-4d8c-a6bd-42fc70975b26";
+const firestore = getFirestore(admin.app(), FIRESTORE_DATABASE_ID);
+
 // Secret for Gemini API Key
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
 
 // AI Tag & Summary Generation - Triggers when a new place is created
 export const onPlaceCreated = onDocumentCreated({
+  database: FIRESTORE_DATABASE_ID,
   document: "places/{placeId}",
   secrets: [geminiApiKey]
 }, async (event) => {
@@ -81,26 +86,26 @@ export const onPlaceCreated = onDocumentCreated({
   }
 });
 
-// On registration update (Approval/Rejection)
-export const onRegistrationUpdate = functions.firestore
-  .document("registrations/{registrationId}")
-  .onUpdate(async (change, context) => {
-    const newData = change.after.data();
-    const oldData = change.before.data();
-    
-    if (newData.status === oldData.status) return null;
-    
-    if (newData.status === "APPROVED") {
-       console.log(`Registration ${context.params.registrationId} changed to APPROVED.`);
-       // SendGrid logic here
-    } else if (newData.status === "REJECTED") {
-       console.log(`Registration ${context.params.registrationId} changed to REJECTED.`);
-    } else if (newData.status === "MORE_INFO_NEEDED") {
-       console.log(`Registration ${context.params.registrationId} needs more information.`);
-    }
-    
-    return null;
-  });
+// On registration update (Approval/Rejection) in the same named database as the apps.
+export const onRegistrationUpdate = onDocumentUpdated({
+  database: FIRESTORE_DATABASE_ID,
+  document: "registrations/{registrationId}"
+}, async (event) => {
+  const change = event.data;
+  if (!change) return;
+
+  const newData = change.after.data();
+  const oldData = change.before.data();
+  if (newData.status === oldData.status) return;
+
+  if (newData.status === "APPROVED") {
+    console.log(`Registration ${event.params.registrationId} changed to APPROVED.`);
+  } else if (newData.status === "REJECTED") {
+    console.log(`Registration ${event.params.registrationId} changed to REJECTED.`);
+  } else if (newData.status === "MORE_INFO_NEEDED") {
+    console.log(`Registration ${event.params.registrationId} needs more information.`);
+  }
+});
 
 // Set Admin Role Callable. Admin status is decided only from a verified bootstrap account
 // or a server-managed custom claim, never from a client-editable profile field.
@@ -129,7 +134,7 @@ export const setAdminRole = functions.https.onCall(async (data, context) => {
     delete claims.admin;
   }
 
-  await admin.firestore().collection("users").doc(uid).set({
+  await firestore.collection("users").doc(uid).set({
     role
   }, { merge: true });
   await admin.auth().setCustomUserClaims(uid, claims);
