@@ -15,6 +15,7 @@ import {
 } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { db, auth, storage } from './config';
+import { getFunctions, httpsCallable } from 'firebase/functions';
 import { 
   Place, 
   TourOperator, 
@@ -732,12 +733,12 @@ export const usersService = {
     }
   },
   updateRole: async (uid: string, role: 'USER' | 'ADMIN') => {
-    const path = `users/${uid}`;
     try {
-      await updateDoc(doc(db, 'users', uid), { role });
+      const setAdminRole = httpsCallable(getFunctions(), 'setAdminRole');
+      await setAdminRole({ uid, role });
       await auditLogService.logAction('UPDATE_USER_ROLE', 'User', uid, { newRole: role });
     } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, path);
+      handleFirestoreError(error, OperationType.WRITE, `users/${uid}`);
     }
   }
 };
