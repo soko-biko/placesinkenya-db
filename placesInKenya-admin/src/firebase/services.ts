@@ -538,12 +538,20 @@ export const mediaService = {
     }
   },
   upload: async (file: File, metadata?: Partial<MediaAsset>): Promise<MediaAsset> => {
+    const allowedImageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    if (!allowedImageTypes.includes(file.type)) {
+      throw new Error('Upload a JPEG, PNG, WEBP, or GIF image.');
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      throw new Error('Images must be 10 MB or smaller.');
+    }
+
     const timestamp = Date.now();
     const safeName = file.name.replace(/[^a-zA-Z0-9.\-_]/g, '_');
     const storagePath = `media/${timestamp}_${safeName}`;
     const storageRef = ref(storage, storagePath);
 
-    await uploadBytes(storageRef, file);
+    await uploadBytes(storageRef, file, { contentType: file.type });
     const downloadURL = await getDownloadURL(storageRef);
 
     const assetId = `med_${timestamp}_${Math.random().toString(36).substring(2, 7)}`;
