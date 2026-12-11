@@ -15,7 +15,7 @@ import {
 } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { db, auth, storage } from './config';
-import { getFunctions, httpsCallable } from 'firebase/functions';
+import { writeBatch } from 'firebase/firestore';
 import { 
   Place, 
   TourOperator, 
@@ -746,20 +746,40 @@ export const usersService = {
   getAll: async () => {
     const path = 'users';
     try {
-      const snapshot = await getDocs(collection(db, path));
-      return snapshot.docs.map(docSnap => ({ uid: docSnap.id, ...docSnap.data() } as AppUser));
+      const [snapshot, adminSnapshot] = await Promise.all([
+        getDocs(collection(db, path)),
+        getDocs(collection(db, 'admins'))
+      ]);
+      const adminUids = new Set(adminSnapshot.docs.map(docSnap => docSnap.id));
+      return snapshot.docs.map(docSnap => ({
+        uid: docSnap.id,
+        ...docSnap.data(),
+        role: adminUids.has(docSnap.id) ? 'ADMIN' : 'USER'
+      } as AppUser));
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, path);
       return [];
     }
   },
   updateRole: async (uid: string, role: 'USER' | 'ADMIN') => {
+    const path = `users/${uid}`;
     try {
-      const setAdminRole = httpsCallable(getFunctions(), 'setAdminRole');
-      await setAdminRole({ uid, role });
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'users', uid), { role });
+      const adminRef = doc(db, 'admins', uid);
+      if (role === 'ADMIN') {
+        batch.set(adminRef, {
+          uid,
+          grantedBy: auth.currentUser?.uid || '',
+          grantedAt: new Date().toISOString()
+        });
+      } else {
+        batch.delete(adminRef);
+      }
+      await batch.commit();
       await auditLogService.logAction('UPDATE_USER_ROLE', 'User', uid, { newRole: role });
     } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, `users/${uid}`);
+      handleFirestoreError(error, OperationType.WRITE, path);
     }
   }
 };
