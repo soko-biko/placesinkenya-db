@@ -1,11 +1,11 @@
-
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { 
-  onAuthStateChanged, 
-  signInWithPopup, 
-  GoogleAuthProvider, 
-  signOut, 
-  User 
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  GoogleAuthProvider,
+  signOut,
+  getIdTokenResult,
+  User
 } from 'firebase/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase/config';
@@ -21,62 +21,63 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
-
 const ADMIN_EMAILS = ['bikowrld21@gmail.com'];
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [appUser, setAppUser] = useState<AppUser | null>(null);
+  const [adminAuthorized, setAdminAuthorized] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       setLoading(true);
-      if (firebaseUser) {
-        setUser(firebaseUser);
-        const email = firebaseUser.email?.toLowerCase() || '';
-        const isMasterEmail = ADMIN_EMAILS.includes(email);
+      setUser(firebaseUser);
+      setAppUser(null);
+      setAdminAuthorized(false);
 
-        try {
-          const userRef = doc(db, 'users', firebaseUser.uid);
-          const userDoc = await getDoc(userRef);
+      if (!firebaseUser) {
+        setLoading(false);
+        return;
+      }
 
-          if (userDoc.exists()) {
-            const userData = userDoc.data() as AppUser;
-            if (isMasterEmail && userData.role !== 'ADMIN') {
-              const updatedData = { ...userData, role: 'ADMIN' as const };
-              await setDoc(userRef, updatedData, { merge: true });
-              setAppUser(updatedData);
-            } else {
-              setAppUser(userData);
-            }
-          } else {
-            const newProfile: AppUser = {
-              uid: firebaseUser.uid,
-              email: firebaseUser.email || '',
-              displayName: firebaseUser.displayName || email.split('@')[0],
-              role: isMasterEmail ? 'ADMIN' : 'ADMIN', // Grant admin access for managing the application
-              createdAt: new Date().toISOString()
-            };
-            await setDoc(userRef, newProfile, { merge: true });
-            setAppUser(newProfile);
-          }
-        } catch (err) {
-          console.error("Auth role check failed:", err);
-          // Fallback in-memory profile if Firestore network issue
-          setAppUser({
+      const email = firebaseUser.email?.toLowerCase() || '';
+      const isBootstrapAdmin = firebaseUser.emailVerified && ADMIN_EMAILS.includes(email);
+      let hasAdminClaim = false;
+
+      try {
+        const token = await getIdTokenResult(firebaseUser, true);
+        hasAdminClaim = token.claims.admin === true;
+      } catch (error) {
+        console.warn('Unable to verify admin claims; admin access remains disabled.', error);
+      }
+
+      setAdminAuthorized(isBootstrapAdmin || hasAdminClaim);
+
+      try {
+        const userRef = doc(db, 'users', firebaseUser.uid);
+        const userDoc = await getDoc(userRef);
+
+        if (userDoc.exists()) {
+          setAppUser(userDoc.data() as AppUser);
+        } else {
+          const profile: AppUser = {
             uid: firebaseUser.uid,
             email: firebaseUser.email || '',
-            displayName: firebaseUser.displayName || 'Admin User',
-            role: 'ADMIN',
+            displayName: firebaseUser.displayName || email.split('@')[0],
+            role: 'USER',
             createdAt: new Date().toISOString()
-          });
+          };
+          await setDoc(userRef, profile);
+          setAppUser(profile);
         }
-      } else {
-        setUser(null);
+      } catch (error) {
+        console.error('Unable to load admin profile.', error);
+        // A profile lookup failure must never grant privileges.
         setAppUser(null);
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     });
 
     return unsubscribe;
@@ -91,7 +92,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await signOut(auth);
   };
 
-  const isAdmin = !!user && (appUser?.role === 'ADMIN' || (user.email && ADMIN_EMAILS.includes(user.email.toLowerCase())));
+  const isAdmin = !!user && adminAuthorized;
 
   return (
     <AuthContext.Provider value={{ user, appUser, loading, isAdmin, login, logout }}>
@@ -107,4 +108,3 @@ export const useAuth = () => {
   }
   return context;
 };
-
