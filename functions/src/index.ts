@@ -89,8 +89,6 @@ export const onRegistrationUpdate = functions.firestore
     
     if (newData.status === oldData.status) return null;
     
-    const email = newData.email;
-    
     if (newData.status === "APPROVED") {
        console.log(`Registration ${context.params.registrationId} changed to APPROVED.`);
        // SendGrid logic here
