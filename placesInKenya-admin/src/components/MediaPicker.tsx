@@ -100,7 +100,7 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({
           <label className="w-full sm:w-auto h-11 px-6 bg-safari text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer hover:bg-safari-hover transition-colors shadow-lg shadow-safari/20">
             {uploading ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />}
             <span>{uploading ? "Uploading..." : "Upload New Image"}</span>
-            <input type="file" accept="image/*" onChange={handleFileUpload} className="hidden" disabled={uploading} />
+            <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={handleFileUpload} className="hidden" disabled={uploading} />
           </label>
         </div>
 
