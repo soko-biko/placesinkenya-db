@@ -76,7 +76,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             email: firebaseUser.email || '',
             role: 'USER',
             name: firebaseUser.displayName || email.split('@')[0],
-            photoURL: firebaseUser.photoURL || undefined,
+            ...(firebaseUser.photoURL ? { photoURL: firebaseUser.photoURL } : {}),
             persona: 'TRAVELER'
           };
           await setDoc(userRef, profile);
