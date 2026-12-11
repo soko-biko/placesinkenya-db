@@ -1,13 +1,13 @@
-
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { 
+import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signOut,
   onAuthStateChanged,
   User as FirebaseUser,
   GoogleAuthProvider,
-  signInWithPopup
+  signInWithPopup,
+  getIdTokenResult
 } from 'firebase/auth';
 import { doc, setDoc, getDoc, updateDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase/config';
@@ -27,6 +27,7 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+const ADMIN_EMAILS = ['bikowrld21@gmail.com'];
 
 export const useAuth = () => {
   const context = useContext(AuthContext);
@@ -37,34 +38,57 @@ export const useAuth = () => {
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<FirebaseUser | null>(null);
   const [userProfile, setUserProfile] = useState<User | null>(null);
+  const [adminAuthorized, setAdminAuthorized] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       setLoading(true);
-      if (firebaseUser) {
-        setUser(firebaseUser);
-        const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid));
+      setUser(firebaseUser);
+      setUserProfile(null);
+      setAdminAuthorized(false);
+
+      if (!firebaseUser) {
+        setLoading(false);
+        return;
+      }
+
+      const email = firebaseUser.email?.toLowerCase() || '';
+      const isBootstrapAdmin = firebaseUser.emailVerified && ADMIN_EMAILS.includes(email);
+      let hasAdminClaim = false;
+
+      try {
+        const token = await getIdTokenResult(firebaseUser, true);
+        hasAdminClaim = token.claims.admin === true;
+      } catch (error) {
+        console.warn('Unable to verify admin claims; admin access remains disabled.', error);
+      }
+      setAdminAuthorized(isBootstrapAdmin || hasAdminClaim);
+
+      try {
+        const userRef = doc(db, 'users', firebaseUser.uid);
+        const userDoc = await getDoc(userRef);
         if (userDoc.exists()) {
           setUserProfile(userDoc.data() as User);
         } else {
-          // Check if it's a new Google sign-in
-          const profile: User = { 
-            uid: firebaseUser.uid, 
-            email: firebaseUser.email || '', 
+          const profile: User = {
+            uid: firebaseUser.uid,
+            email: firebaseUser.email || '',
             role: 'USER',
-            name: firebaseUser.displayName || firebaseUser.email?.split('@')[0],
+            name: firebaseUser.displayName || email.split('@')[0],
             photoURL: firebaseUser.photoURL || undefined,
             persona: 'TRAVELER'
           };
-          await setDoc(doc(db, 'users', firebaseUser.uid), profile);
+          await setDoc(userRef, profile);
           setUserProfile(profile);
         }
-      } else {
-        setUser(null);
+      } catch (error) {
+        console.error('Unable to load user profile.', error);
+        // Profile/network errors never grant administrative access.
         setUserProfile(null);
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     });
 
     return unsubscribe;
@@ -113,7 +137,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     logout,
     updateProfile,
     isAuthenticated: !!user,
-    isAdmin: userProfile?.role === 'ADMIN',
+    isAdmin: !!user && adminAuthorized,
     loading
   };
 
