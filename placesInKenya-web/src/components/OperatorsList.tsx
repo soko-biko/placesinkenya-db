@@ -359,6 +359,7 @@ export const OperatorsList: React.FC<OperatorsListProps> = ({ operators, initial
       </div>
 
       {/* Main Icon View Grid */}
+      <div className="results-scroll max-h-[calc(100dvh-21rem)] sm:max-h-[calc(100dvh-19rem)] lg:max-h-[calc(100dvh-16rem)]" tabIndex={0} aria-label="Tour operator results">
       {filteredOperators.length > 0 ? (
            <div className="w-full">
              <div className={operatorGridClass}>
@@ -404,6 +405,7 @@ export const OperatorsList: React.FC<OperatorsListProps> = ({ operators, initial
            </motion.div>
          )}
 
+      </div>
       {selectedOperator && (
         <OperatorDetailModal
           operator={selectedOperator}
