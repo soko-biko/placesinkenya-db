@@ -354,7 +354,7 @@ export const CataloguePage: React.FC<CataloguePageProps> = ({
                 />
               </div>
             ) : (
-              <div className="w-full min-w-0">
+              <div className="results-scroll w-full min-w-0 max-h-[calc(100dvh-22rem)] sm:max-h-[calc(100dvh-20rem)]" tabIndex={0} aria-label="Place results">
                 {isLoading && visibleCount === 12 ? (
                   <div className="flex flex-col">
                     {[...Array(6)].map((_, i) => (
