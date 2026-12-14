@@ -246,7 +246,7 @@ export const PlaceCard: React.FC<PlaceCardProps> = React.memo(({ place, onClick,
               {safePlace.price && safePlace.price > 0 ? `Ksh ${safePlace.price.toLocaleString()}` : 'Free Access'}
             </span>
           </div>
-          <button className="h-7 px-3 bg-navy hover:bg-safari text-white text-[8px] font-black uppercase tracking-widest rounded-full flex items-center gap-1 shadow-sm active:scale-95 transition-all select-none cursor-pointer">
+          <button className="h-7 px-3 bg-navy hover:bg-safari text-white text-[7px] sm:text-[8px] font-black uppercase tracking-[0.05em] rounded-full flex items-center gap-1 shadow-sm active:scale-95 transition-all select-none cursor-pointer">
             <span>{getCTAText(safePlace.category)}</span>
             <ArrowRight size={8} />
           </button>
