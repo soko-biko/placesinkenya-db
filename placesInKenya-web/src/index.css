@@ -173,6 +173,23 @@ button, input, select, textarea {
   scrollbar-width: none;
 }
 
+.results-scroll {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(13, 27, 42, 0.22) transparent;
+}
+
+.results-scroll::-webkit-scrollbar {
+  display: block;
+  width: 5px;
+}
+
+.results-scroll::-webkit-scrollbar-thumb {
+  background: rgba(13, 27, 42, 0.22);
+  border-radius: 999px;
+}
+
 .font-serif {
   font-family: var(--font-serif);
 }
