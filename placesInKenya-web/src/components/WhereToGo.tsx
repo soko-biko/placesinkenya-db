@@ -375,6 +375,7 @@ export const WhereToGo: React.FC<WhereToGoProps> = ({ events, onAddToTrip, saved
               </div>
             </div>
 
+            <div className="results-scroll max-h-[calc(100dvh-24rem)] sm:max-h-[calc(100dvh-22rem)] lg:max-h-[calc(100dvh-18rem)]" tabIndex={0} aria-label="Event results">
             <AnimatePresence mode="wait">
               {displayedEvents.length > 0 ? (
                 <div key="events-responsive-wrapper" className={eventGridClass}>
@@ -550,6 +551,7 @@ export const WhereToGo: React.FC<WhereToGoProps> = ({ events, onAddToTrip, saved
                 </motion.div>
               )}
             </AnimatePresence>
+            </div>
 
           </section>
 
