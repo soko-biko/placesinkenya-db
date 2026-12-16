@@ -56,6 +56,7 @@ export interface TourOperator {
 }
 
 export interface Guide {
+  _source?: CatalogItemSource;
   id: string;
   name: string;
   title?: string;
@@ -118,6 +119,7 @@ export interface Event {
 }
 
 export interface Category {
+  _source?: CatalogItemSource;
   id: string;
   name: string;
   slug: string;
