@@ -13,6 +13,24 @@ import {
   catalogSyncService
 } from './firebase/services';
 import { SEED_PLACES, SEED_EVENTS, SEED_PROVIDERS } from './data/seedCatalog';
+
+const SEED_GUIDES: Guide[] = SEED_PROVIDERS.filter(provider => provider.type === 'INDIVIDUAL')
+  .map(provider => ({ ...provider, _source: 'demo' } as Guide));
+
+const SEED_CATEGORIES: Category[] = [
+  ['SAFARI', 'Safari', 'Wildlife safaris and conservation experiences'],
+  ['HANGOUT_SPOTS', 'Hangout Spots', 'Social spaces, beaches and places to unwind'],
+  ['RESTAURANT', 'Restaurants & Dining', 'Restaurants, cafes and local food experiences'],
+  ['ENTERTAINMENT', 'Entertainment', 'Nightlife, music and cultural entertainment'],
+  ['OUTDOORS', 'Outdoors', 'Nature trails, parks and outdoor destinations'],
+  ['ADVENTURES', 'Adventure', 'Outdoor activities and adrenaline experiences'],
+  ['SHOPPING', 'Shopping', 'Markets, malls and local shopping destinations'],
+  ['FOOD_DRINK', 'Food & Drink', 'Food festivals, tastings and culinary events']
+].map(([id, name, description], index) => ({
+  id: id.toLowerCase().replace(/_/g, '-'),
+  slug: id.toLowerCase().replace(/_/g, '-'),
+  name, description, displayOrder: index + 1, isActive: true, _source: 'demo'
+} as Category));
 import { 
   Registration, 
   Place, 
@@ -231,14 +249,16 @@ const App: React.FC = () => {
       const mergedPlaces = mergePlacesCatalog(pList, settings);
       const mergedOperators = mergeProvidersCatalog(oList, settings);
       const mergedEvents = mergeEventsCatalog(eList, settings);
+      const mergedGuides = [...gList, ...SEED_GUIDES.filter(seed => !gList.some(item => item.id === seed.id))];
+      const mergedCategories = [...cList, ...SEED_CATEGORIES.filter(seed => !cList.some(item => item.id === seed.id))];
 
       setPendingCount(pendingRegs.length);
       setStats({
         places: mergedPlaces.length,
         operators: mergedOperators.length,
-        guides: gList.length,
+        guides: mergedGuides.length,
         events: mergedEvents.length,
-        categories: cList.length,
+        categories: mergedCategories.length,
         users: uList.length,
         registrations: pendingRegs.length
       });
@@ -285,7 +305,7 @@ const App: React.FC = () => {
         }
         case 'guides': {
           const gData = await guidesService.getAll();
-          setGuides(gData);
+          setGuides([...gData, ...SEED_GUIDES.filter(seed => !gData.some(item => item.id === seed.id))]);
           break;
         }
         case 'events': {
@@ -299,7 +319,7 @@ const App: React.FC = () => {
         }
         case 'categories': {
           const cData = await categoriesService.getAll();
-          setCategories(cData);
+          setCategories([...cData, ...SEED_CATEGORIES.filter(seed => !cData.some(item => item.id === seed.id))]);
           break;
         }
         case 'media': {
@@ -325,6 +345,7 @@ const App: React.FC = () => {
       }
     } catch (err) {
       console.error(`Error loading tab ${tab}:`, err);
+      notify('error', `Could not load ${tab}. Check the Firestore connection and permissions, then retry.`);
     } finally {
       setLoading(false);
     }
@@ -432,7 +453,8 @@ const App: React.FC = () => {
   // Handlers for Guides CRUD
   const handleSaveGuide = async (data: Partial<Guide>) => {
     if (selectedGuide?.id) {
-      await guidesService.update(selectedGuide.id, data);
+      if (selectedGuide._source === 'demo') await guidesService.upsertWithId(selectedGuide.id, data);
+      else await guidesService.update(selectedGuide.id, data);
     } else {
       await guidesService.create(data);
     }
@@ -443,7 +465,8 @@ const App: React.FC = () => {
   const handleDeleteGuide = async (id: string) => {
     if (!confirm('Are you sure you want to delete this private guide?')) return;
     try {
-      await guidesService.delete(id);
+      const guide = guides.find(item => item.id === id);
+      if (guide?._source !== 'demo') await guidesService.delete(id);
       setGuides(prev => prev.filter(g => g.id !== id));
     } catch (err) {
       console.error(err);
@@ -521,7 +544,8 @@ const App: React.FC = () => {
   // Handlers for Categories CRUD
   const handleSaveCategory = async (data: Partial<Category>) => {
     if (selectedCategory?.id) {
-      await categoriesService.update(selectedCategory.id, data);
+      if (selectedCategory._source === 'demo') await categoriesService.upsertWithId(selectedCategory.id, data);
+      else await categoriesService.update(selectedCategory.id, data);
     } else {
       await categoriesService.create(data);
     }
@@ -532,7 +556,7 @@ const App: React.FC = () => {
   const handleDeleteCategory = async (id: string) => {
     if (!confirm(`Are you sure you want to delete category "${id}"?`)) return;
     try {
-      await categoriesService.delete(id);
+      if (categories.find(item => item.id === id)?._source !== 'demo') await categoriesService.delete(id);
       setCategories(prev => prev.filter(c => c.id !== id));
     } catch (err: any) {
       alert(err.message || 'Failed to delete category.');
