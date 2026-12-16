@@ -591,6 +591,27 @@ const App: React.FC = () => {
     }
   };
 
+  const handleRestoreStarterCatalog = async () => {
+    if (!confirm('Restore the built-in starter places, operators and events that were previously hidden? This will only unhide starter demo IDs; it will not delete or overwrite live records.')) return;
+    try {
+      const current = siteSettings.hiddenMockIds || {};
+      const restored = await siteSettingsService.updateSettings({
+        hiddenMockIds: {
+          ...current,
+          places: (current.places || []).filter(id => !SEED_PLACES.some(item => item.id === id)),
+          events: (current.events || []).filter(id => !SEED_EVENTS.some(item => item.id === id)),
+          providers: (current.providers || []).filter(id => !SEED_PROVIDERS.some(item => item.id === id))
+        }
+      });
+      setSiteSettings(restored);
+      await Promise.all([loadTabData('places'), loadTabData('operators'), loadTabData('events')]);
+      notify('success', 'Starter demo records restored in the admin catalogue. No live records were changed.');
+    } catch (err) {
+      console.error('Starter catalogue restore failed:', err);
+      notify('error', 'Could not restore starter records. Check Firestore permissions and try again.');
+    }
+  };
+
   // Website CMS Publish (strictly awaits Firestore confirmation before reporting success)
   const handlePublishSiteSettings = async (nextSettings: SiteSettings) => {
     try {
@@ -1767,7 +1788,16 @@ const App: React.FC = () => {
 
             {/* 10. WEBSITE CMS CONFIG TAB */}
             {activeTab === 'settings' && (
-              <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+              <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="space-y-5">
+                <div className="bg-white border border-amber-200 rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-bold text-navy">Starter catalogue recovery</h2>
+                    <p className="text-xs text-navy/60 mt-1">Restore built-in demo places, operators and events hidden by earlier admin deletions. Existing Firestore records are preserved.</p>
+                  </div>
+                  <button type="button" onClick={handleRestoreStarterCatalog} className="shrink-0 px-5 h-11 bg-amber-500 text-white rounded-xl text-xs font-bold hover:bg-amber-600 transition-colors">
+                    Restore Starter Records
+                  </button>
+                </div>
                 <WebsiteCmsEditor
                   liveSettings={siteSettings}
                   onPublish={handlePublishSiteSettings}
