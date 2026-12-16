@@ -384,7 +384,6 @@ export const guidesService = {
       return snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as Guide));
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, path);
-      return [];
     }
   },
   create: async (data: Partial<Guide>) => {
@@ -400,6 +399,14 @@ export const guidesService = {
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, path);
     }
+  },
+  upsertWithId: async (id: string, data: Partial<Guide>) => {
+    const path = `guides/${id}`;
+    try {
+      await setDoc(doc(db, 'guides', id), { ...data, updatedAt: serverTimestamp() }, { merge: true });
+      await auditLogService.logAction('UPSERT_GUIDE', 'Guide', id, { name: data.name });
+      return { id, ...data };
+    } catch (error) { handleFirestoreError(error, OperationType.WRITE, path); }
   },
   update: async (id: string, data: Partial<Guide>) => {
     const path = `guides/${id}`;
@@ -436,7 +443,6 @@ export const eventsService = {
       } as Event));
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, path);
-      return [];
     }
   },
   create: async (data: Partial<Event>) => {
@@ -490,8 +496,14 @@ export const categoriesService = {
       const snapshot = await getDocs(collection(db, path));
       return snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as Category));
     } catch (error) {
-      return [];
+      handleFirestoreError(error, OperationType.LIST, path);
     }
+  },
+  upsertWithId: async (id: string, data: Partial<Category>) => {
+    const payload = { ...data, id, slug: data.slug || id, updatedAt: serverTimestamp() };
+    await setDoc(doc(db, 'categories', id), payload, { merge: true });
+    await auditLogService.logAction('UPSERT_CATEGORY', 'Category', id, { name: data.name });
+    return { id, ...payload } as Category;
   },
   create: async (data: Partial<Category>) => {
     const slug = data.slug || data.name?.toLowerCase().replace(/[^a-z0-9]+/g, '-') || `cat-${Date.now()}`;
